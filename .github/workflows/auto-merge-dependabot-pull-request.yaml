@@ -22,20 +22,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
-    steps:
-      - name: Generate Token
-        id: generate_token
-        uses: >-
-          actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
-        with:
-          client-id: ${{ secrets.ARCHOLEATER_APP_ID }}
-          private-key: ${{ secrets.ARCHOLEATER_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
+    permissions:
+      contents: write
+      pull-requests: write
 
+    steps:
       - name: Enable Auto Merge
         env:
-          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
