@@ -1,0 +1,108 @@
+# Nearby City
+
+[![CI](https://github.com/archoleat/nearby-city/actions/workflows/ci.yaml/badge.svg)](https://github.com/archoleat/nearby-city/actions/workflows/ci.yaml)
+
+Find the closest major city in the visitor's country. Use HTTP directly or
+let NGINX attach the result to requests to your application.
+
+## Try it locally
+
+```sh
+export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+docker compose up -d --build
+curl 'http://127.0.0.1:8090/v1/resolve?ip=192.0.2.1'
+```
+
+The demo uses reserved IP ranges and illustrative city areas. The example
+resolves to Kobuleti, Georgia. Batumi is the closest qualifying city, about
+25.6 km away. Real IPs need a network dataset.
+
+PostgreSQL selects the most specific IPv4 or IPv6 network. PostGIS ranks
+city centers by spherical distance with no radius cap. The minimum area
+is inclusive. Set `MIN_AREA_KM2` (default 30) per deployment. Use consistent
+city boundaries when preparing areas. IP coordinates are estimates.
+
+## Data
+
+Mount a complete snapshot in `private/` and set `DATA_DIR=private` in
+`.env`. Keep the same random alphanumeric `POSTGRES_PASSWORD` for the
+lifetime of the database volume. Use the CSV columns and order in
+[data](data), including a header, UTF-8 names, uppercase two-letter
+country codes, WGS84 coordinates, areas in km² and accuracy radii in km.
+
+For [GeoLite2 City CSV](https://dev.maxmind.com/geoip/docs/databases/city-and-country/)
+set `IMPORT_MODE=--maxmind`. Place the English Locations file and both
+Blocks files alongside your cities.csv instead of networks.csv.
+Supply your own licensed data. Keep credentials and exports private.
+
+Run `docker compose run --rm import` after replacing the snapshot.
+The importer stages and validates rows before replacing both tables
+in one transaction. A failed import rolls back. Allow disk space for
+the old snapshot, staging tables, indexes and transaction logs.
+
+## NGINX
+
+Use an NGINX build with the HTTP auth request module. Copy the two
+[snippets](nginx) to /etc/nginx/nearby-city and reload after nginx -t.
+
+```nginx
+server {
+  include /etc/nginx/nearby-city/nearby-city.conf;
+  location / {
+    include /etc/nginx/nearby-city/headers.conf;
+    proxy_pass http://app;
+  }
+}
+```
+
+Configure trusted proxies so remote_addr is the visitor IP. Keep both
+upstreams private. The snippets replace incoming location headers and
+continue without location on lookup connection failure. Apply only to
+routes that need personalization. Avoid shared caching of personalized pages.
+Decode percent-encoded text with decodeURIComponent.
+
+| Application request headers                               | Meaning                                |
+| --------------------------------------------------------- | -------------------------------------- |
+| X-Country-Code, X-Country-Name, X-City                    | IP location                            |
+| X-Latitude, X-Longitude, X-Accuracy-Km                    | Estimated position and optional radius |
+| X-Nearest-Big-City                                        | Selected name                          |
+| X-Nearest-Big-City-Latitude, X-Nearest-Big-City-Longitude | Selected center                        |
+| X-Nearest-Big-City-Distance                               | Kilometers                             |
+| X-Geo-Error                                               | Lookup error code when available       |
+
+## HTTP contract
+
+GET /v1/resolve?ip= returns country, city and nearestBigCity.
+Failures use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
+application/problem+json with a unique instance matching X-Request-Id.
+Use error.code or the reason in error.details (Google RPC ErrorInfo)
+for program logic. English text may change. A failed nearest-city search
+preserves available country and city data with success=false.
+Only retry 503 responses, respecting Retry-After and bounded backoff.
+
+| HTTP | Reason                                                  | Meaning                 |
+| ---- | ------------------------------------------------------- | ----------------------- |
+| 400  | <a id="missing-ip"></a>MISSING_IP                       | Missing IP address      |
+| 400  | <a id="duplicate-ip"></a>DUPLICATE_IP                   | Ambiguous IP address    |
+| 400  | <a id="invalid-ip"></a>INVALID_IP                       | Invalid IP address      |
+| 400  | <a id="private-ip"></a>PRIVATE_IP                       | Local IP address        |
+| 400  | <a id="unsupported-ip"></a>UNSUPPORTED_IP               | Unsupported IP address  |
+| 405  | <a id="method-not-allowed"></a>METHOD_NOT_ALLOWED       | Method not allowed      |
+| 404  | <a id="route-not-found"></a>ROUTE_NOT_FOUND             | Route not found         |
+| 404  | <a id="geolocation-failed"></a>GEOLOCATION_FAILED       | Network not found       |
+| 404  | <a id="country-not-found"></a>COUNTRY_NOT_FOUND         | Country unknown         |
+| 404  | <a id="country-not-supported"></a>COUNTRY_NOT_SUPPORTED | Country not supported   |
+| 404  | <a id="coordinates-not-found"></a>COORDINATES_NOT_FOUND | Coordinates unavailable |
+| 404  | <a id="no-nearby-big-city"></a>NO_NEARBY_BIG_CITY       | No qualifying city      |
+| 503  | <a id="lookup-timeout"></a>LOOKUP_TIMEOUT               | Lookup timed out        |
+| 503  | <a id="database-unavailable"></a>DATABASE_UNAVAILABLE   | Database unavailable    |
+| 500  | <a id="internal-error"></a>INTERNAL_ERROR               | Internal error          |
+
+## Development
+
+Use Node 24, PostgreSQL 17 with PostGIS, and NGINX on PATH.
+Run npm ci and npm run check. Point DATABASE_URL at a **disposable**
+database and run `ALLOW_TEST_IMPORT=yes npm test`. This replaces
+the service tables. The integration suite uses loopback ports 18090–18093.
+
+[Contributing](https://github.com/archoleat/.github/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)

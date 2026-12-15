@@ -1,0 +1,5 @@
+*
+!src/
+!sql/
+!data/
+!package*.json

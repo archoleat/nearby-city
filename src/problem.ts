@@ -1,0 +1,34 @@
+import { problems } from './errors.ts';
+import type { ErrorCode } from './types.ts';
+
+export function problem(
+  code: ErrorCode,
+  requestId: string,
+  metadata: Record<string, string>,
+) {
+  const [status, title, detail] = problems[code];
+  const retryable = status === 503;
+  const details: Record<string, unknown>[] = [
+    {
+      '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+      domain: 'nearby-city.archoleat',
+      reason: code,
+      metadata,
+    },
+  ];
+  if (retryable)
+    details.push({
+      '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+      retryDelay: '1s',
+    });
+  return {
+    type:
+      'https://github.com/archoleat/nearby-city#' +
+      code.toLowerCase().replaceAll('_', '-'),
+    title,
+    status,
+    detail,
+    instance: 'urn:uuid:' + requestId,
+    error: { code, message: detail, retryable, details },
+  };
+}

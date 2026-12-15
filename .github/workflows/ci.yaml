@@ -1,0 +1,49 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+
+  integration:
+    name: Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      POSTGRES_PASSWORD: localci
+      DATABASE_URL: postgres://nearby:localci@127.0.0.1:55440/nearby
+      ALLOW_TEST_IMPORT: 'yes'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: sudo apt-get update -qq && sudo apt-get install -y nginx
+      - name: Start Compose and verify the demo
+        run: |
+          echo 'services: { db: { ports: ["127.0.0.1:55440:5432"] } }' > "$RUNNER_TEMP/ports.yaml"
+          docker compose -f compose.yaml -f "$RUNNER_TEMP/ports.yaml" up -d --build
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS 'http://127.0.0.1:8090/v1/resolve?ip=192.0.2.1' | jq -e '.nearestBigCity.name == "Batumi"'
+      - run: npm test
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v

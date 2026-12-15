@@ -1,0 +1,8 @@
+network,country_code,country_name,city,latitude,longitude,accuracy_km
+192.0.2.0/24,GE,Georgia,Kobuleti,41.821,41.779,50
+192.0.2.128/25,GE,Georgia,Tbilisi,41.69,44.83,10
+2001:db8::/32,GE,Georgia,Kutaisi,42.27,42.70,
+198.51.100.1/32,GE,Georgia,,,,
+198.51.100.2/32,JP,Japan,Tokyo,35.68,139.69,
+198.51.100.3/32,,,,,,
+198.51.100.4/32,GE,Georgia,,50,10,
