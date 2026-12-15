@@ -1,0 +1,76 @@
+name: Auto Merge Dependabot Pull Request
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+
+permissions: {}
+
+jobs:
+  auto-merge-dependabot-pull-request:
+    name: Auto Merge Dependabot Pull Request
+
+    if: >-
+      ${{ github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/') }}
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Generate Token
+        id: generate_token
+        uses: >-
+          actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ secrets.ARCHOLEATER_APP_ID }}
+          private-key: ${{ secrets.ARCHOLEATER_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Enable Auto Merge
+        env:
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+        run: |
+          set -euo pipefail
+
+          REQUESTS=$(jq -r '
+            .workflow_run.pull_requests[]? |
+            [.number, .head.sha] |
+            @tsv
+          ' "$GITHUB_EVENT_PATH")
+
+          if [[ -z "$REQUESTS" ]]; then
+            echo 'No associated pull requests.'
+            exit 0
+          fi
+
+          while IFS=$'\t' read -r PR_NUMBER EXPECTED_SHA; do
+            if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ||
+                  ! "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+              echo 'Invalid pull request metadata.' >&2
+              exit 1
+            fi
+
+            PULL_REQUEST=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+
+            if jq -e \
+              --arg repository "$GITHUB_REPOSITORY" \
+              --arg sha "$EXPECTED_SHA" '
+              .state == "open" and
+              .draft == false and
+              .user.login == "dependabot[bot]" and
+              .base.ref == "main" and
+              .base.repo.full_name == $repository and
+              .head.repo.full_name == $repository and
+              .head.sha == $sha
+            ' <<< "$PULL_REQUEST" > /dev/null; then
+              gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+                --auto --squash --match-head-commit "$EXPECTED_SHA"
+            fi
+          done <<< "$REQUESTS"

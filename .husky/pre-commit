@@ -1,1 +1,1 @@
-npm exec --offline -- lint-staged
+bun run lint-staged

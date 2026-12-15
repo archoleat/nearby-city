@@ -14,14 +14,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run check
+          node-version: '26'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun ci --ignore-scripts
+      - run: bun run check
       - name: Editorconfig
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: npm run lint:editorconfig
+        run: bun run lint:editorconfig
 
   integration:
     name: Integration
@@ -37,16 +40,19 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --ignore-scripts
+          node-version: '26'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun ci --ignore-scripts
       - run: sudo apt-get update -qq && sudo apt-get install -y nginx
       - name: Start Compose and verify the demo
         run: |
           echo 'services: { db: { ports: ["127.0.0.1:55440:5432"] } }' > "$RUNNER_TEMP/ports.yaml"
           docker compose -f compose.yaml -f "$RUNNER_TEMP/ports.yaml" up --wait --wait-timeout 120 --build
           curl -fsS 'http://127.0.0.1:8090/v1/resolve?ip=192.0.2.1' | jq -e '.nearestBigCity.name == "Batumi"'
-      - run: npm test
+      - run: bun run test
       - if: failure()
         run: docker compose logs
       - if: always()

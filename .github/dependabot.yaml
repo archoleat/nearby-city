@@ -6,11 +6,10 @@ updates:
     schedule:
       interval: semiannually
 
-  - package-ecosystem: npm
+  - package-ecosystem: bun
     directory: /
     schedule:
       interval: semiannually
-    versioning-strategy: increase
   - package-ecosystem: docker
     directory: /
     schedule:

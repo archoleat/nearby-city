@@ -136,13 +136,14 @@ Only retry 503 responses, respecting Retry-After and bounded backoff.
 
 ## Development
 
-Use Node 24.14+, PostgreSQL 17 with PostGIS, and NGINX on PATH.
-Run `npm run init` to install dependencies and enable the Husky hooks.
-Run `npm run check` and `npm run lint:editorconfig` before submitting changes.
+Use Bun 1.4.5 for installs and scripts, Node.js 26 for the service and tests,
+PostgreSQL 17 with PostGIS, and NGINX on PATH.
+Run `bun run init` to install dependencies and enable the Husky hooks.
+Run `bun run check` and `bun run lint:editorconfig` before submitting changes.
 Use Conventional Commits for commits and pull request titles.
 
 Point `DATABASE_URL` at a **disposable**
-database and run `ALLOW_TEST_IMPORT=yes npm test`. This replaces
+database and run `ALLOW_TEST_IMPORT=yes bun run test`. This replaces
 the service tables. The integration suite uses loopback ports 18090–18094.
 
 ## Contributing

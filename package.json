@@ -27,7 +27,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24.14.0"
+    "node": ">=26"
   },
   "scripts": {
     "start": "node src/server.ts",
@@ -35,7 +35,7 @@
     "test": "node --test test/*.test.ts",
     "check": "tsc && prettier --check . && eslint src test && remark . --quiet --frail",
     "lint:editorconfig": "editorconfig-checker",
-    "init": "npm ci && husky"
+    "init": "bun ci --ignore-scripts && husky"
   },
   "dependencies": {
     "postgres": "^4.3.0"
@@ -60,9 +60,8 @@
     "typescript-eslint": "^8.76.0"
   },
   "overrides": {
-    "unified-engine": {
-      "glob": "^15.0.5",
-      "minimatch": "^11.0.13"
-    }
-  }
+    "glob": "^15.0.5",
+    "minimatch": "^11.0.13"
+  },
+  "packageManager": "bun@1.4.5"
 }
