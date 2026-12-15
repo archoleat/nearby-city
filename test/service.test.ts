@@ -1,3 +1,4 @@
+import { connect } from '../src/db.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync, spawn } from 'node:child_process';
@@ -26,10 +27,15 @@ test('SQL, HTTP and NGINX integration', async (t) => {
   if (process.env.ALLOW_TEST_IMPORT !== 'yes')
     throw new Error('Use a disposable DB and set ALLOW_TEST_IMPORT=yes');
   load('data');
-  const start = async (port: number, min: number) => {
+  const start = async (
+    port: number,
+    min: number,
+    database = process.env.DATABASE_URL,
+  ) => {
     const child = spawn(process.execPath, ['src/server.ts'], {
       env: {
         ...process.env,
+        DATABASE_URL: database,
         PORT: String(port),
         MIN_AREA_KM2: String(min),
         HOST: '127.0.0.1',
@@ -58,6 +64,22 @@ test('SQL, HTTP and NGINX integration', async (t) => {
     assert.equal(res.status, status);
     return res.json();
   };
+  const db = connect(0);
+  try {
+    await db.begin(async (tx) => {
+      await tx`LOCK TABLE cities IN ACCESS EXCLUSIVE MODE`;
+      const timeout = await lookup('192.0.2.1', 503);
+      assert.equal(timeout.error.code, 'LOOKUP_TIMEOUT');
+      assert.equal(timeout.error.retryable, true);
+    });
+  } finally {
+    await db.end();
+  }
+  await start(18094, 30, 'postgres://unavailable@127.0.0.1:1/nearby');
+  const unavailable = await fetch('http://127.0.0.1:18094/v1/resolve?ip=192.0.2.1');
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.headers.get('Retry-After'), '1');
+  assert.equal((await unavailable.json()).error.code, 'DATABASE_UNAVAILABLE');
   const result = await lookup('192.0.2.1');
   assert.equal(result.country.code, 'GE');
   assert.equal(result.city.name, 'Kobuleti');
@@ -127,6 +149,7 @@ test('SQL, HTTP and NGINX integration', async (t) => {
     );
   }
   load(dir, '--maxmind');
+  load('data', 'demo');
   assert.deepEqual(await lookup('2001:db8::2'), result);
   load('data');
   const echo = createServer((req, res) => res.end(JSON.stringify(req.headers)));

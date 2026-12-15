@@ -8,8 +8,12 @@ const folder = process.argv[2];
 if (!folder) throw new Error('Specify a data directory');
 try {
   await db.begin(async (tx) => {
-    await tx.file('sql/schema.sql');
     await tx`SELECT pg_advisory_xact_lock(731645)`;
+    await tx.file('sql/schema.sql');
+    if (folder === 'data' && process.argv[3] === 'demo') {
+      const [existing] = await tx`SELECT EXISTS(SELECT FROM networks) AS loaded`;
+      if (existing.loaded) return;
+    }
     await tx`CREATE TEMP TABLE incoming (LIKE networks INCLUDING ALL) ON COMMIT DROP`;
     await tx`CREATE TEMP TABLE candidates (LIKE cities INCLUDING ALL) ON COMMIT DROP`;
     await pipeline(
@@ -31,6 +35,9 @@ try {
           await tx`COPY blocks FROM STDIN CSV HEADER`.writable(),
         );
       }
+      const [coverage] =
+        await tx`SELECT bool_or(family(network)=4) AND bool_or(family(network)=6) AS both FROM blocks`;
+      if (!coverage.both) throw new Error('Expected IPv4 and IPv6 blocks');
       await tx`INSERT INTO incoming SELECT network,code,country,city,lat,lon,radius FROM blocks LEFT JOIN locations USING(id)`;
     } else {
       await pipeline(

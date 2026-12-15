@@ -40,6 +40,23 @@ The importer stages and validates rows before replacing both tables
 in one transaction. A failed import rolls back. Allow disk space for
 the old snapshot, staging tables, indexes and transaction logs.
 
+### Scheduled GeoLite2 refresh
+
+With the database running, schedule the following on the Docker host.
+Use a mode 0600 netrc file for download.maxmind.com with the MaxMind
+account ID as login and license key as password. Cron needs curl, unzip
+and Docker Compose on PATH. The task stages private/cities.csv with the
+download and discards temporary files after import.
+
+```cron
+17 3 * * * MAXMIND_NETRC=/etc/nearby.netrc /opt/nearby-city/update-geolite.sh
+```
+
+Use the same update command to initialize a fresh database after
+`docker compose up -d db --build && docker compose build import`.
+Start the API with `docker compose up -d --no-deps --build api`.
+Do not run the demo importer on this database.
+
 ## NGINX
 
 Use an NGINX build with the HTTP auth request module. Copy the two
@@ -103,6 +120,6 @@ Only retry 503 responses, respecting Retry-After and bounded backoff.
 Use Node 24, PostgreSQL 17 with PostGIS, and NGINX on PATH.
 Run npm ci and npm run check. Point DATABASE_URL at a **disposable**
 database and run `ALLOW_TEST_IMPORT=yes npm test`. This replaces
-the service tables. The integration suite uses loopback ports 18090–18093.
+the service tables. The integration suite uses loopback ports 18090–18094.
 
 [Contributing](https://github.com/archoleat/.github/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
