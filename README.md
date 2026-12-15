@@ -9,7 +9,7 @@ let NGINX attach the result to requests to your application.
 
 ```sh
 export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
-docker compose up -d --build
+docker compose up --wait --build
 curl 'http://127.0.0.1:8090/v1/resolve?ip=192.0.2.1'
 ```
 
@@ -89,6 +89,7 @@ Decode percent-encoded text with decodeURIComponent.
 
 ## HTTP contract
 
+GET /ready returns 204 when both datasets are available and 503 otherwise.
 GET /v1/resolve?ip= returns country, city and nearestBigCity.
 Failures use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
 application/problem+json with a unique instance matching X-Request-Id.

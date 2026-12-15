@@ -57,6 +57,7 @@ test('SQL, HTTP and NGINX integration', async (t) => {
     throw new Error('API startup timeout');
   };
   const api = await start(18090, 30);
+  assert.equal((await fetch('http://127.0.0.1:18090/ready')).status, 204);
   const lookup = async (ip: string, status = 200, port = 18090) => {
     const res = await fetch(
       'http://127.0.0.1:' + port + '/v1/resolve?ip=' + encodeURIComponent(ip),
@@ -76,6 +77,7 @@ test('SQL, HTTP and NGINX integration', async (t) => {
     await db.end();
   }
   await start(18094, 30, 'postgres://unavailable@127.0.0.1:1/nearby');
+  assert.equal((await fetch('http://127.0.0.1:18094/ready')).status, 503);
   const unavailable = await fetch('http://127.0.0.1:18094/v1/resolve?ip=192.0.2.1');
   assert.equal(unavailable.status, 503);
   assert.equal(unavailable.headers.get('Retry-After'), '1');

@@ -30,6 +30,15 @@ services:
     depends_on:
       import:
         condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8090/ready').then(r => process.exit(r.ok ? 0 : 1))"
+      interval: 3s
+      timeout: 3s
+      retries: 15
     ports:
       - '127.0.0.1:8090:8090'
 volumes:
