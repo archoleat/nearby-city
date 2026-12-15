@@ -18,6 +18,10 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - name: Editorconfig
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run lint:editorconfig
 
   integration:
     name: Integration

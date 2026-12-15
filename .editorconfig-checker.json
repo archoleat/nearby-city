@@ -1,0 +1,3 @@
+{
+  "exclude": ["package-lock.json", "README.md", "private/", "node_modules/"]
+}

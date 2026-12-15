@@ -4,14 +4,14 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      interval: semiannually
 
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: monthly
+      interval: semiannually
     versioning-strategy: increase
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: monthly
+      interval: semiannually

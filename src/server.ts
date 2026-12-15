@@ -12,8 +12,10 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/ready' && req.method === 'GET') {
     res.setHeader('Cache-Control', 'no-store');
     try {
-      const [state] =
-        await db`SELECT EXISTS(SELECT FROM networks) AND EXISTS(SELECT FROM cities) AS ready`;
+      const [state] = await db`
+        SELECT EXISTS(SELECT FROM networks)
+          AND EXISTS(SELECT FROM cities) AS ready
+      `;
       res.writeHead(state.ready ? 204 : 503).end();
     } catch {
       res.writeHead(503).end();

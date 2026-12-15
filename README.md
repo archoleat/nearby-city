@@ -1,9 +1,21 @@
-# Nearby City
+# Archoleat Nearby City
 
 [![CI](https://github.com/archoleat/nearby-city/actions/workflows/ci.yaml/badge.svg)](https://github.com/archoleat/nearby-city/actions/workflows/ci.yaml)
 
 Find the closest major city in the visitor's country. Use HTTP directly or
 let NGINX attach the result to requests to your application.
+
+![Commitlint](https://img.shields.io/github/actions/workflow/status/archoleat/nearby-city/commitlint.yaml?label=Commitlint)
+
+## Table of Contents
+
+- [Try it locally](#try-it-locally)
+- [Data](#data)
+- [NGINX](#nginx)
+- [HTTP contract](#http-contract)
+- [Development](#development)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Try it locally
 
@@ -78,14 +90,20 @@ continue without location on lookup connection failure. Apply only to
 routes that need personalization. Avoid shared caching of personalized pages.
 Decode percent-encoded text with decodeURIComponent.
 
-| Application request headers                               | Meaning                                |
-| --------------------------------------------------------- | -------------------------------------- |
-| X-Country-Code, X-Country-Name, X-City                    | IP location                            |
-| X-Latitude, X-Longitude, X-Accuracy-Km                    | Estimated position and optional radius |
-| X-Nearest-Big-City                                        | Selected name                          |
-| X-Nearest-Big-City-Latitude, X-Nearest-Big-City-Longitude | Selected center                        |
-| X-Nearest-Big-City-Distance                               | Kilometers                             |
-| X-Geo-Error                                               | Lookup error code when available       |
+The application receives the following headers.
+
+- `X-Country-Code`, `X-Country-Name` and `X-City` identify the IP location.
+
+- `X-Latitude`, `X-Longitude` and `X-Accuracy-Km` describe the estimate.
+
+- `X-Nearest-Big-City` is the selected name.
+
+- `X-Nearest-Big-City-Latitude` and `X-Nearest-Big-City-Longitude`
+  give the selected city's center.
+
+- `X-Nearest-Big-City-Distance` is the distance in kilometers.
+
+- `X-Geo-Error` contains a lookup error code when available.
 
 ## HTTP contract
 
@@ -98,8 +116,8 @@ for program logic. English text may change. A failed nearest-city search
 preserves available country and city data with success=false.
 Only retry 503 responses, respecting Retry-After and bounded backoff.
 
-| HTTP | Reason                                                  | Meaning                 |
-| ---- | ------------------------------------------------------- | ----------------------- |
+| HTTP | Reason | Meaning |
+| ---- | ------ | ------- |
 | 400  | <a id="missing-ip"></a>MISSING_IP                       | Missing IP address      |
 | 400  | <a id="duplicate-ip"></a>DUPLICATE_IP                   | Ambiguous IP address    |
 | 400  | <a id="invalid-ip"></a>INVALID_IP                       | Invalid IP address      |
@@ -118,9 +136,20 @@ Only retry 503 responses, respecting Retry-After and bounded backoff.
 
 ## Development
 
-Use Node 24, PostgreSQL 17 with PostGIS, and NGINX on PATH.
-Run npm ci and npm run check. Point DATABASE_URL at a **disposable**
+Use Node 24.14+, PostgreSQL 17 with PostGIS, and NGINX on PATH.
+Run `npm run init` to install dependencies and enable the Husky hooks.
+Run `npm run check` and `npm run lint:editorconfig` before submitting changes.
+Use Conventional Commits for commits and pull request titles.
+
+Point `DATABASE_URL` at a **disposable**
 database and run `ALLOW_TEST_IMPORT=yes npm test`. This replaces
 the service tables. The integration suite uses loopback ports 18090–18094.
 
-[Contributing](https://github.com/archoleat/.github/blob/main/CONTRIBUTING.md) · [MIT](LICENSE)
+## Contributing
+
+Please read [**CONTRIBUTING**](https://github.com/archoleat/.github/blob/main/CONTRIBUTING.md)
+to start contributing.
+
+## License
+
+This project is licensed under the [**MIT license**](LICENSE).

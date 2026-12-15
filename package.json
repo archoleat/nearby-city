@@ -1,25 +1,68 @@
 {
   "name": "@archoleat/nearby-city",
+  "description": "Resolve IP addresses to the nearest major city with PostgreSQL, PostGIS and NGINX.",
+  "license": "MIT",
+  "homepage": "https://github.com/archoleat/nearby-city#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/archoleat/nearby-city.git"
+  },
+  "bugs": {
+    "url": "https://github.com/archoleat/nearby-city/issues"
+  },
+  "author": {
+    "name": "Archoleat",
+    "url": "https://github.com/archoleat"
+  },
+  "keywords": [
+    "archoleat",
+    "geolocation",
+    "geoip",
+    "maxmind",
+    "nginx",
+    "postgis",
+    "postgresql",
+    "typescript"
+  ],
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.14.0"
   },
   "scripts": {
     "start": "node src/server.ts",
     "import": "node src/import.ts",
     "test": "node --test test/*.test.ts",
-    "check": "tsc && prettier --check . && eslint src test"
+    "check": "tsc && prettier --check . && eslint src test && remark . --quiet --frail",
+    "lint:editorconfig": "editorconfig-checker",
+    "init": "npm ci && husky"
   },
   "dependencies": {
     "postgres": "^4.3.0"
   },
   "devDependencies": {
+    "@archoleat/commitlint-define-config": "^1.1.7",
+    "@archoleat/prettier-define-config": "^1.2.7",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.5",
+    "editorconfig-checker": "^7.0.0",
     "eslint": "^10.17.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
     "prettier": "^3.10.3",
+    "remark-cli": "^12.0.1",
+    "remark-preset-lint-consistent": "^6.0.1",
+    "remark-preset-lint-markdown-style-guide": "^6.0.1",
+    "remark-preset-lint-recommended": "^7.0.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0"
+  },
+  "overrides": {
+    "unified-engine": {
+      "glob": "^15.0.5",
+      "minimatch": "^11.0.13"
+    }
   }
 }
