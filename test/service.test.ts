@@ -110,6 +110,7 @@ test('SQL, HTTP and NGINX integration', async (t) => {
   await start(18091, 505);
   const partial = await lookup('192.0.2.1', 404, 18091);
   assert.equal(partial.status, 404);
+  assert.equal(partial.success, false);
   assert.equal(partial.error.details[0].reason, 'NO_NEARBY_BIG_CITY');
   assert.deepEqual(partial.error.details[0].metadata, {
     countryCode: 'GE',
@@ -133,6 +134,18 @@ test('SQL, HTTP and NGINX integration', async (t) => {
   assert.equal(partial.nearestBigCity, null);
   assert.equal(partial.error.code, 'NO_NEARBY_BIG_CITY');
   assert.match(partial.error.message, /No city in/);
+
+  const internal = await fetch(
+    'http://127.0.0.1:18091/internal/headers?ip=192.0.2.1',
+  );
+
+  assert.equal(internal.status, 204);
+  assert.equal(internal.headers.get('x-geo-error'), 'NO_NEARBY_BIG_CITY');
+  assert.equal(internal.headers.get('x-country-code'), 'GE');
+  assert.equal(internal.headers.get('x-city'), 'Kobuleti');
+  assert.equal(internal.headers.get('x-nearest-big-city'), null);
+  assert.equal(await internal.text(), '');
+
   copyFileSync('data/cities.csv', join(dir, 'cities.csv'));
   writeFileSync(join(dir, 'networks.csv'), 'header\ninvalid\n');
   assert.throws(() => load(dir));
@@ -141,15 +154,18 @@ test('SQL, HTTP and NGINX integration', async (t) => {
     join(dir, 'GeoLite2-City-Locations-en.csv'),
     'header\n1,en,AS,Asia,GE,Georgia,,,,,Kobuleti,,Asia/Tbilisi,0\n',
   );
-  for (const [version, network] of [
-    [4, '192.0.2.0/24'],
-    [6, '2001:db8::/32'],
-  ]) {
-    writeFileSync(
-      join(dir, 'GeoLite2-City-Blocks-IPv' + version + '.csv'),
-      'header\n' + network + ',1,1,,0,0,,41.821,41.779,50,\n',
-    );
-  }
+  writeFileSync(join(dir, 'GeoLite2-City-Blocks-IPv6.csv'), 'header\n');
+  writeFileSync(
+    join(dir, 'GeoLite2-City-Blocks-IPv4.csv'),
+    'header\n192.0.2.0/24,1,1,,0,0,,41.821,41.779,50,\n',
+  );
+  assert.throws(() => load(dir, '--maxmind'), /Expected IPv4 and IPv6 blocks/);
+  assert.equal((await lookup('2001:db8::2')).nearestBigCity.name, 'Kutaisi');
+
+  writeFileSync(
+    join(dir, 'GeoLite2-City-Blocks-IPv6.csv'),
+    'header\n2001:db8::/32,1,1,,0,0,,41.821,41.779,50,\n',
+  );
   load(dir, '--maxmind');
   load('data', 'demo');
   assert.deepEqual(await lookup('2001:db8::2'), result);

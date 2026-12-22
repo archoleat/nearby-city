@@ -1,11 +1,11 @@
 import { problems } from './errors.ts';
 import type { ErrorCode } from './types.ts';
 
-export function problem(
+const problem = (
   code: ErrorCode,
   requestId: string,
   metadata: Record<string, string>,
-) {
+) => {
   const [status, title, detail] = problems[code];
   const retryable = status === 503;
   const details: Record<string, unknown>[] = [
@@ -16,11 +16,13 @@ export function problem(
       metadata,
     },
   ];
+
   if (retryable)
     details.push({
       '@type': 'type.googleapis.com/google.rpc.RetryInfo',
       retryDelay: '1s',
     });
+
   return {
     type:
       'https://github.com/archoleat/nearby-city#' +
@@ -31,4 +33,6 @@ export function problem(
     instance: 'urn:uuid:' + requestId,
     error: { code, message: detail, retryable, details },
   };
-}
+};
+
+export { problem };

@@ -13,3 +13,6 @@ export interface Match {
   km: number | null;
   error: ErrorCode | null;
 }
+
+export type LookupResult =
+  { code: ErrorCode; row: null } | { code: ErrorCode | null; row: Match };
