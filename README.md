@@ -1,11 +1,7 @@
 # Archoleat Nearby City
 
-[![CI](https://github.com/archoleat/nearby-city/actions/workflows/ci.yaml/badge.svg)](https://github.com/archoleat/nearby-city/actions/workflows/ci.yaml)
-
-Find the closest major city in the visitor's country. Use HTTP directly or
-let NGINX attach the result to requests to your application.
-
-![Commitlint](https://img.shields.io/github/actions/workflow/status/archoleat/nearby-city/commitlint.yaml?label=Commitlint)
+[![CI](https://img.shields.io/github/actions/workflow/status/archoleat/nearby-city/ci.yaml?label=CI)](https://github.com/archoleat/nearby-city/actions/workflows/ci.yaml)
+[![Commitlint](https://img.shields.io/github/actions/workflow/status/archoleat/nearby-city/commitlint.yaml?label=Commitlint)](https://github.com/archoleat/nearby-city/actions/workflows/commitlint.yaml)
 
 ## Table of Contents
 
@@ -16,6 +12,9 @@ let NGINX attach the result to requests to your application.
 - [Development](#development)
 - [Contributing](#contributing)
 - [License](#license)
+
+Find the closest major city in the visitor's country. Use HTTP directly or
+let NGINX attach the result to requests to your application.
 
 ## Try it locally
 
