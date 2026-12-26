@@ -7,7 +7,7 @@ const isReady = async (db: Sql) => {
         AND EXISTS(SELECT FROM cities) AS ready
     `;
 
-    return state.ready;
+    return state?.ready === true;
   } catch {
     return false;
   }

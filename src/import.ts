@@ -1,13 +1,16 @@
 import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { connect } from './db.ts';
-import { importMaxMind } from './import-maxmind.ts';
 
-const db = connect(0);
+import { connect } from '#database/connect.ts';
+import { importMaxMind } from '#database/import-maxmind.ts';
+
+const db = connect(process.env.DATABASE_URL, 0);
 const folder = process.argv[2];
 
-if (!folder) throw new Error('Specify a data directory');
+if (!folder) {
+  throw new Error('Specify a data directory');
+}
 
 try {
   await db.begin(async (tx) => {
@@ -17,7 +20,9 @@ try {
     if (folder === 'data' && process.argv[3] === 'demo') {
       const [existing] = await tx`SELECT EXISTS(SELECT FROM networks) AS loaded`;
 
-      if (existing.loaded) return;
+      if (existing?.loaded) {
+        return;
+      }
     }
 
     await tx`
@@ -54,7 +59,9 @@ try {
       AND EXISTS(SELECT FROM candidates) AS valid
     `;
 
-    if (!check.valid) throw new Error('Empty or unusable dataset');
+    if (!check?.valid) {
+      throw new Error('Empty or unusable dataset');
+    }
 
     await tx`DELETE FROM networks`;
     await tx`DELETE FROM cities`;

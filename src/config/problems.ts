@@ -1,4 +1,4 @@
-export const problems = {
+const PROBLEMS = {
   MISSING_IP: [400, 'Missing IP address', 'Provide the ip query parameter.'],
   DUPLICATE_IP: [
     400,
@@ -67,3 +67,5 @@ export const problems = {
     'An unexpected error occurred. Contact the operator with the request ID.',
   ],
 } as const;
+
+export { PROBLEMS };

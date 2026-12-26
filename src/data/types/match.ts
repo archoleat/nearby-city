@@ -1,6 +1,6 @@
-import type { problems } from './errors.ts';
-export type ErrorCode = keyof typeof problems;
-export interface Match {
+import type { ErrorCode } from './error-code.ts';
+
+type Match = {
   country_code: string | null;
   country_name: string | null;
   city: string | null;
@@ -12,7 +12,6 @@ export interface Match {
   lon: number | null;
   km: number | null;
   error: ErrorCode | null;
-}
+};
 
-export type LookupResult =
-  { code: ErrorCode; row: null } | { code: ErrorCode | null; row: Match };
+export type { Match };

@@ -1,5 +1,6 @@
 import type { ServerResponse } from 'node:http';
-import type { LookupResult } from './types.ts';
+
+import type { LookupResult } from '#types/lookup-result.ts';
 
 const sendHeaders = (res: ServerResponse, { code, row }: LookupResult) => {
   const headers = {
@@ -17,7 +18,9 @@ const sendHeaders = (res: ServerResponse, { code, row }: LookupResult) => {
   };
 
   for (const [key, value] of Object.entries(headers)) {
-    if (value != null) res.setHeader(key, encodeURIComponent(String(value)));
+    if (value != null) {
+      res.setHeader(key, encodeURIComponent(String(value)));
+    }
   }
 
   res.writeHead(204).end();

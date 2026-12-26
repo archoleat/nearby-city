@@ -3,7 +3,7 @@ name: Auto Merge Dependabot Pull Request
 on:
   workflow_run:
     workflows:
-      - CI
+      - Spec
     types:
       - completed
 

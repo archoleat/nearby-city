@@ -1,11 +1,12 @@
 # Archoleat Nearby City
 
-[![CI](https://img.shields.io/github/actions/workflow/status/archoleat/nearby-city/ci.yaml?label=CI)](https://github.com/archoleat/nearby-city/actions/workflows/ci.yaml)
+[![Specs](https://img.shields.io/github/actions/workflow/status/archoleat/nearby-city/spec.yaml?label=Specs)](https://github.com/archoleat/nearby-city/actions/workflows/spec.yaml)
 [![Commitlint](https://img.shields.io/github/actions/workflow/status/archoleat/nearby-city/commitlint.yaml?label=Commitlint)](https://github.com/archoleat/nearby-city/actions/workflows/commitlint.yaml)
 
 ## Table of Contents
 
 - [Try it locally](#try-it-locally)
+- [Node.js package](#nodejs-package)
 - [Data](#data)
 - [NGINX](#nginx)
 - [HTTP contract](#http-contract)
@@ -13,14 +14,17 @@
 - [Contributing](#contributing)
 - [License](#license)
 
-Find the closest major city in the visitor's country. Use HTTP directly or
-let NGINX attach the result to requests to your application.
+Resolve IPv4 and IPv6 addresses to the nearest major city in the same
+country. PostgreSQL and PostGIS handle the lookup. Run the Node.js
+service directly or use NGINX to forward location headers to your app.
 
 ## Try it locally
 
-```sh
+```shell
 export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+
 docker compose up --wait --build
+
 curl 'http://127.0.0.1:8090/v1/resolve?ip=192.0.2.1'
 ```
 
@@ -44,6 +48,35 @@ The importer sends a PostgreSQL notification on commit. Each API process
 uses one dedicated LISTEN connection and clears its cache when notified.
 Direct SQL edits can remain invisible until expiry. Disable caching if
 you require immediate consistency or cannot retain IPs in memory.
+
+## Node.js package
+
+`@archoleat/nearby-city` is private and unpublished. From a local checkout,
+build the ES module and TypeScript declarations with Node.js 26 and Bun.
+
+```shell
+bun run init
+bun run build
+```
+
+With a populated PostGIS database and `DATABASE_URL` set, run this example
+from the project root in an ES module.
+
+```js
+import { createNearbyCityServer } from '@archoleat/nearby-city';
+
+const server = await createNearbyCityServer({
+  databaseUrl: process.env.DATABASE_URL,
+  minAreaKm2: 30,
+  cacheTtlMs: 30000,
+});
+
+server.listen(8090, '127.0.0.1');
+```
+
+Call `server.close()` on shutdown to release the cache and database pool.
+Each server owns its connections. Importing the module starts no listener.
+Use the importer from this repository to load data before serving requests.
 
 ## Data
 
@@ -147,12 +180,13 @@ Only retry 503 responses, respecting Retry-After and bounded backoff.
 
 ## Development
 
-Use Bun 1.4.5 for installs and scripts, Node.js 26 for the service and tests,
+Use Bun 1.4.5 for installs and scripts, Node.js 26 for the service,
 PostgreSQL 17 with PostGIS, and NGINX on PATH.
 Run `bun run init` to install dependencies and enable the Husky hooks.
 Run `bun run check` and `bun run lint:editorconfig` before submitting changes.
 Use Conventional Commits for commits and pull request titles.
 
+Run `bun test` for local specs. Integration specs require explicit opt-in.
 Point `DATABASE_URL` at a **disposable**
 database and run `ALLOW_TEST_IMPORT=yes bun run test`. This replaces
 the service tables. The integration suite uses loopback ports 18090–18094.

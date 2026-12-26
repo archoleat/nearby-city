@@ -1,15 +1,18 @@
 import type { Sql } from 'postgres';
-import { resolve } from './resolve.ts';
-import type { LookupResult } from './types.ts';
+
+import { resolve } from '#database/resolve.ts';
+import type { LookupResult } from '#types/lookup-result.ts';
 
 const createLookup = async (db: Sql, area: number, ttlMs: number) => {
   const entries = new Map<string, { expires: number; result: LookupResult }>();
+  let timer: NodeJS.Timeout | undefined;
   let generation = 0;
   let listening = false;
   let retryAt = 0;
 
   const invalidate = () => {
     entries.clear();
+
     generation++;
   };
 
@@ -22,10 +25,12 @@ const createLookup = async (db: Sql, area: number, ttlMs: number) => {
         invalidate,
         () => {
           invalidate();
+
           listening = true;
         },
         () => {
           listening = false;
+
           invalidate();
         },
       )
@@ -37,20 +42,24 @@ const createLookup = async (db: Sql, area: number, ttlMs: number) => {
   if (ttlMs > 0) {
     await subscribe();
 
-    setInterval(() => {
+    timer = setInterval(() => {
       const now = performance.now();
 
       for (const [ip, entry] of entries) {
-        if (entry.expires <= now) entries.delete(ip);
+        if (entry.expires <= now) {
+          entries.delete(ip);
+        }
       }
     }, 30000).unref();
   }
 
-  return async (ip: string, requestId: string): Promise<LookupResult> => {
+  const lookup = async (ip: string, requestId: string): Promise<LookupResult> => {
     const now = performance.now();
 
     if (!listening) {
-      if (ttlMs > 0 && now >= retryAt) void subscribe();
+      if (ttlMs > 0 && now >= retryAt) {
+        void subscribe();
+      }
 
       return resolve(db, ip, area, requestId);
     }
@@ -59,6 +68,7 @@ const createLookup = async (db: Sql, area: number, ttlMs: number) => {
 
     if (cached && cached.expires > now) {
       entries.delete(ip);
+
       entries.set(ip, cached);
 
       return cached.result;
@@ -74,12 +84,22 @@ const createLookup = async (db: Sql, area: number, ttlMs: number) => {
       if (entries.size > 4096) {
         const oldest = entries.keys().next();
 
-        if (!oldest.done) entries.delete(oldest.value);
+        if (!oldest.done) {
+          entries.delete(oldest.value);
+        }
       }
     }
 
     return result;
   };
+
+  const dispose = () => {
+    clearInterval(timer);
+
+    invalidate();
+  };
+
+  return { dispose, lookup };
 };
 
 export { createLookup };

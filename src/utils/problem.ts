@@ -1,12 +1,12 @@
-import { problems } from './errors.ts';
-import type { ErrorCode } from './types.ts';
+import { PROBLEMS } from '#config/problems.ts';
+import type { ErrorCode } from '#types/error-code.ts';
 
 const problem = (
   code: ErrorCode,
   requestId: string,
   metadata: Record<string, string>,
 ) => {
-  const [status, title, detail] = problems[code];
+  const [status, title, detail] = PROBLEMS[code];
   const retryable = status === 503;
   const details: Record<string, unknown>[] = [
     {
@@ -17,11 +17,12 @@ const problem = (
     },
   ];
 
-  if (retryable)
+  if (retryable) {
     details.push({
       '@type': 'type.googleapis.com/google.rpc.RetryInfo',
       retryDelay: '1s',
     });
+  }
 
   return {
     type:

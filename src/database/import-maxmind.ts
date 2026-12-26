@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+
 import type { TransactionSql } from 'postgres';
 
 const importMaxMind = async (tx: TransactionSql, folder: string) => {
@@ -38,7 +39,9 @@ const importMaxMind = async (tx: TransactionSql, folder: string) => {
     FROM blocks
   `;
 
-  if (!coverage.both) throw new Error('Expected IPv4 and IPv6 blocks');
+  if (!coverage?.both) {
+    throw new Error('Expected IPv4 and IPv6 blocks');
+  }
 
   await tx`
     INSERT INTO incoming

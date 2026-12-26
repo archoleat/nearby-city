@@ -1,6 +1,7 @@
 import type { ServerResponse } from 'node:http';
-import { problem } from './problem.ts';
-import type { LookupResult } from './types.ts';
+
+import type { LookupResult } from '#types/lookup-result.ts';
+import { problem } from '#utils/problem.ts';
 
 const sendJson = (
   res: ServerResponse,
@@ -10,13 +11,19 @@ const sendJson = (
 ) => {
   const metadata: Record<string, string> = {};
 
-  if (row?.country_code) metadata.countryCode = row.country_code;
+  if (row?.country_code) {
+    metadata.countryCode = row.country_code;
+  }
 
-  if (code === 'NO_NEARBY_BIG_CITY') metadata.minAreaKm2 = String(area);
+  if (code === 'NO_NEARBY_BIG_CITY') {
+    metadata.minAreaKm2 = String(area);
+  }
 
   const failure = code ? problem(code, requestId, metadata) : null;
 
-  if (failure?.error.retryable) res.setHeader('Retry-After', '1');
+  if (failure?.error.retryable) {
+    res.setHeader('Retry-After', '1');
+  }
 
   res.writeHead(failure?.status ?? 200, {
     'Content-Type': failure

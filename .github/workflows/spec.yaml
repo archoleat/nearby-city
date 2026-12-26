@@ -1,5 +1,7 @@
-name: CI
+name: Spec
+
 on: [push, pull_request, workflow_dispatch]
+
 permissions:
   contents: read
 
@@ -21,6 +23,9 @@ jobs:
           bun-version-file: package.json
       - run: bun ci --ignore-scripts
       - run: bun run check
+      - run: bun run build
+      - run: bun pm pack --dry-run --ignore-scripts
+      - run: node --input-type=module -e "import '@archoleat/nearby-city'"
       - name: Editorconfig
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -50,9 +55,15 @@ jobs:
       - name: Start Compose and verify the demo
         run: |
           echo 'services: { db: { ports: ["127.0.0.1:55440:5432"] } }' > "$RUNNER_TEMP/ports.yaml"
+
           docker compose -f compose.yaml -f "$RUNNER_TEMP/ports.yaml" up --wait --wait-timeout 120 --build
+
           curl -fsS 'http://127.0.0.1:8090/v1/resolve?ip=192.0.2.1' | jq -e '.nearestBigCity.name == "Batumi"'
-      - run: bun run test
+      - name: Specs
+        run: |
+          test "$ALLOW_TEST_IMPORT" = yes
+
+          bun test
       - if: failure()
         run: docker compose logs
       - if: always()
