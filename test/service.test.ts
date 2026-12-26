@@ -35,6 +35,7 @@ test('SQL, HTTP and NGINX integration', async (t) => {
     const child = spawn(process.execPath, ['src/server.ts'], {
       env: {
         ...process.env,
+        CACHE_TTL_MS: '30000',
         DATABASE_URL: database,
         PORT: String(port),
         MIN_AREA_KM2: String(min),
@@ -65,10 +66,19 @@ test('SQL, HTTP and NGINX integration', async (t) => {
     assert.equal(res.status, status);
     return res.json();
   };
+  const warm = await lookup('192.0.2.130');
   const db = connect(0);
   try {
     await db.begin(async (tx) => {
       await tx`LOCK TABLE cities IN ACCESS EXCLUSIVE MODE`;
+      assert.deepEqual(await lookup('192.0.2.130'), warm);
+
+      const headers = await fetch(
+        'http://127.0.0.1:18090/internal/headers?ip=192.0.2.130',
+      );
+
+      assert.equal(headers.headers.get('x-nearest-big-city'), 'Tbilisi');
+
       const timeout = await lookup('192.0.2.1', 503);
       assert.equal(timeout.error.code, 'LOOKUP_TIMEOUT');
       assert.equal(timeout.error.retryable, true);
@@ -167,6 +177,7 @@ test('SQL, HTTP and NGINX integration', async (t) => {
     'header\n2001:db8::/32,1,1,,0,0,,41.821,41.779,50,\n',
   );
   load(dir, '--maxmind');
+  assert.equal((await lookup('192.0.2.130')).nearestBigCity.name, 'Batumi');
   load('data', 'demo');
   assert.deepEqual(await lookup('2001:db8::2'), result);
   load('data');

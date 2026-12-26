@@ -33,6 +33,18 @@ city centers by spherical distance with no radius cap. The minimum area
 is inclusive. Set `MIN_AREA_KM2` (default 30) per deployment. Use consistent
 city boundaries when preparing areas. IP coordinates are estimates.
 
+### Lookup cache
+
+Each API process keeps up to 4,096 successful lookups in memory, keyed by
+IP address. Both endpoints share the cache. Set `CACHE_TTL_MS` to change
+the 30,000 ms lifetime or use `0` to disable caching. Request IDs are
+generated per request. Errors are never cached.
+
+The importer sends a PostgreSQL notification on commit. Each API process
+uses one dedicated LISTEN connection and clears its cache when notified.
+Direct SQL edits can remain invisible until expiry. Disable caching if
+you require immediate consistency or cannot retain IPs in memory.
+
 ## Data
 
 Mount a complete snapshot in `private/` and set `DATA_DIR=private` in

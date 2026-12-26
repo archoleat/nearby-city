@@ -2,6 +2,7 @@ x-app: &app
   build: .
   environment:
     DATABASE_URL: postgres://nearby:${POSTGRES_PASSWORD:?Set an alphanumeric password}@db/nearby
+    CACHE_TTL_MS: ${CACHE_TTL_MS:-30000}
     MIN_AREA_KM2: ${MIN_AREA_KM2:-30}
 
 services:

@@ -63,6 +63,7 @@ try {
       INSERT INTO cities(country_code,name,latitude,longitude,area_km2)
       SELECT country_code,name,latitude,longitude,area_km2 FROM candidates
     `;
+    await tx`NOTIFY nearby_city_import`;
   });
 } finally {
   await db.end();
