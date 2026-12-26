@@ -1,6 +1,7 @@
 import type { ServerResponse } from 'node:http';
 
 import type { LookupResult } from '#types/lookup-result.ts';
+import { location } from '#utils/location.ts';
 import { problem } from '#utils/problem.ts';
 
 const sendJson = (
@@ -34,27 +35,8 @@ const sendJson = (
   res.end(
     JSON.stringify({
       ...failure,
-      city:
-        row?.city || row?.latitude != null
-          ? {
-              accuracyRadiusKm: row.accuracy_km,
-              latitude: row.latitude,
-              longitude: row.longitude,
-              name: row.city,
-            }
-          : null,
-      country: row?.country_code
-        ? { code: row.country_code, name: row.country_name }
-        : null,
+      ...location(row),
       error: failure?.error ?? null,
-      nearestBigCity: row?.name
-        ? {
-            distanceKm: row.km,
-            latitude: row.lat,
-            longitude: row.lon,
-            name: row.name,
-          }
-        : null,
       success: !failure,
     }),
   );

@@ -19,19 +19,47 @@ country using Node.js and PostGIS. Supply your own network and city data.
 
 ## Usage
 
-`@archoleat/nearby-city` is unpublished. Build the ES module and TypeScript
-declarations from a local checkout with Node.js 26 and Bun.
+Use Node.js 26 or later and a populated PostgreSQL database with PostGIS.
 
 ```shell
-bun run init
-bun run build
+bun add @archoleat/nearby-city
 ```
 
-Set `DATABASE_URL` to your populated PostgreSQL database. Run this example
-from the project root in an ES module.
+Create one client per application and reuse it across requests. This
+example runs a single lookup and releases the pool on exit.
 
 ```js
-import { createNearbyCityServer } from '@archoleat/nearby-city';
+import { createNearbyCity } from '@archoleat/nearby-city';
+
+const nearbyCity = await createNearbyCity({
+  databaseUrl: process.env.DATABASE_URL,
+});
+
+try {
+  const result = await nearbyCity.resolve('8.8.8.8');
+
+  if (result.success) {
+    console.log(result.nearestBigCity);
+  } else {
+    console.error(result.error.code, result.error.message);
+  }
+} finally {
+  await nearbyCity.close();
+}
+```
+
+The exported TypeScript type `Result` narrows on `success`. A successful
+lookup includes `country` and `nearestBigCity` with distance in kilometers.
+The estimated `city` may be null. Failed lookups preserve available location
+data and return `error.code`, `error.message` and `error.retryable`.
+Invalid configuration and calls after `close()` throw.
+
+### HTTP server
+
+To serve requests over HTTP, use the optional server entry point.
+
+```js
+import { createNearbyCityServer } from '@archoleat/nearby-city/http';
 
 const server = await createNearbyCityServer({
   cacheTtlMs: 30000,
@@ -64,8 +92,8 @@ The minimum area is inclusive. Set `minAreaKm2` to change the default of 30.
 
 ## Lookup cache
 
-Each server caches up to 4,096 successful lookups by IP address across
-both endpoints. Set `cacheTtlMs` to change the default lifetime of
+Each client or server caches up to 4,096 successful lookups by IP address.
+Set `cacheTtlMs` to change the default lifetime of
 30,000 ms. Use `0` to disable caching and the dedicated LISTEN connection.
 Request IDs are generated per request. Errors are never cached.
 

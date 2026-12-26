@@ -2,7 +2,9 @@
   "name": "@archoleat/nearby-city",
   "description": "Find the nearest major city in the same country by IP with Node.js and PostGIS.",
   "version": "0.0.0",
-  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT",
   "author": {
     "name": "Archoleat",
@@ -45,9 +47,17 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "import": "./dist/http.js"
     }
   },
   "files": [
+    "dist/core.d.ts",
+    "dist/core.js",
+    "dist/http.d.ts",
+    "dist/http.js",
     "dist/index.d.ts",
     "dist/index.js",
     "sql/resolve.sql",
@@ -66,13 +76,17 @@
   "devDependencies": {
     "@archoleat/commitlint-define-config": "^1.1.7",
     "@archoleat/prettier-define-config": "^1.2.7",
+    "@archoleat/semantic-release-define-config": "^1.3.7",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
     "@rollup/plugin-alias": "^6.1.0",
+    "@semantic-release/changelog": "^8.0.0",
+    "@semantic-release/git": "^12.0.0",
     "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
     "@typescript/native": "npm:typescript@^7.0.2",
+    "conventional-changelog-conventionalcommits": "^10.4.3",
     "editorconfig-checker": "^7.0.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
@@ -92,6 +106,7 @@
     "rollup": "^5.2.1",
     "rollup-plugin-dts": "^6.5.1",
     "rollup-plugin-esbuild": "^6.2.1",
+    "semantic-release": "^26.0.3",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.76.0"
   },

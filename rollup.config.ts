@@ -7,7 +7,7 @@ import esbuild from 'rollup-plugin-esbuild';
 
 import manifest from './package.json' with { type: 'json' };
 
-const input = 'src/index.ts';
+const input = { http: 'src/http.ts', index: 'src/index.ts' };
 const external = [/^node:/, 'postgres'];
 const entries = Object.entries(manifest.imports).map(([key, path]) => ({
   find: key.slice(0, -2),
@@ -18,13 +18,18 @@ export default defineConfig([
   {
     external,
     input,
-    output: { file: 'dist/index.js', format: 'es' },
+    output: { chunkFileNames: 'core.js', dir: 'dist', format: 'es' },
     plugins: [alias({ entries }), esbuild({ target: 'node26' })],
   },
   {
     external,
     input,
-    output: { file: 'dist/index.d.ts', format: 'es' },
+    output: {
+      chunkFileNames: 'core.d.ts',
+      dir: 'dist',
+      entryFileNames: '[name].d.ts',
+      format: 'es',
+    },
     plugins: [alias({ entries }), dts()],
   },
 ]);

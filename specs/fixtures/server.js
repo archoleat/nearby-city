@@ -1,6 +1,6 @@
 import { env } from 'node:process';
 
-import { createNearbyCityServer } from '@archoleat/nearby-city';
+import { createNearbyCityServer } from '@archoleat/nearby-city/http';
 
 const { DATABASE_URL, MIN_AREA_KM2, PORT } = env;
 

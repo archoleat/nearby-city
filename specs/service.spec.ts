@@ -18,6 +18,8 @@ import {
 import { connect } from '#database/connect.ts';
 import type { ErrorCode } from '#types/error-code.ts';
 
+import { createNearbyCity } from '../src/index.ts';
+
 describe.skipIf(!process.env.TEST_DATABASE_URL)('Nearby City', () => {
   const database = process.env.TEST_DATABASE_URL;
   const children = new Set<ReturnType<typeof spawn>>();
@@ -108,6 +110,40 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Nearby City', () => {
     return res.json();
   };
 
+  spec('should resolve the same location with and without HTTP', async () => {
+    if (!database) {
+      throw new Error('Missing test database');
+    }
+
+    const client = await createNearbyCity({ databaseUrl: database });
+    const strict = await createNearbyCity({
+      databaseUrl: database,
+      minAreaKm2: 505,
+    });
+
+    try {
+      for (const ip of ['192.0.2.1', '2001:db8::1']) {
+        const result = await client.resolve(ip);
+
+        expect(result).toEqual(await lookup(ip));
+
+        if (result.success) {
+          result.nearestBigCity.name = 'Changed';
+        }
+
+        expect(await client.resolve(ip)).toEqual(await lookup(ip));
+      }
+
+      const partial = await strict.resolve('192.0.2.1');
+
+      expect(partial.city?.name).toBe('Kobuleti');
+      expect(partial.nearestBigCity).toBeNull();
+      expect(partial.error?.code).toBe('NO_NEARBY_BIG_CITY');
+    } finally {
+      await Promise.all([client.close(), strict.close()]);
+    }
+  });
+
   spec(
     'should share successful lookups across HTTP and NGINX during a lock',
     async () => {
@@ -126,7 +162,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Nearby City', () => {
 
           expect(headers.headers.get('x-nearest-big-city')).toBe('Tbilisi');
 
-          const timeout = await lookup('192.0.2.1', 503);
+          const timeout = await lookup('192.0.2.77', 503);
 
           expect(timeout.error.code).toBe('LOOKUP_TIMEOUT');
           expect(timeout.error.retryable).toBe(true);

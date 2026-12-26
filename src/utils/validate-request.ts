@@ -1,7 +1,5 @@
-import { isIP } from 'node:net';
-
-import { LOCAL, UNSUPPORTED } from '#config/ip-ranges.ts';
 import type { ErrorCode } from '#types/error-code.ts';
+import { validateIp } from '#utils/validate-ip.ts';
 
 const validateRequest = (
   url: URL,
@@ -15,31 +13,11 @@ const validateRequest = (
 
   const [ip] = ips;
 
-  if (ip === undefined) {
-    return { code: 'MISSING_IP' };
-  }
-
   if (ips.length > 1) {
     return { code: 'DUPLICATE_IP' };
   }
 
-  const family = isIP(ip);
-
-  if (!family || ip.includes('%')) {
-    return { code: 'INVALID_IP' };
-  }
-
-  const type = family === 4 ? 'ipv4' : 'ipv6';
-
-  if (LOCAL.check(ip, type)) {
-    return { code: 'PRIVATE_IP' };
-  }
-
-  if (UNSUPPORTED.check(ip, type)) {
-    return { code: 'UNSUPPORTED_IP' };
-  }
-
-  return { ip };
+  return validateIp(ip);
 };
 
 export { validateRequest };

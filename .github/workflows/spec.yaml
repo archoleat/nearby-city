@@ -35,7 +35,31 @@ jobs:
 
             exit 1
           fi
-      - run: node --input-type=module -e "import '@archoleat/nearby-city'"
+
+          mkdir "$RUNNER_TEMP/consumer"
+
+          cd "$RUNNER_TEMP/consumer"
+
+          echo '{"private":true}' > package.json
+
+          bun add --ignore-scripts "$RUNNER_TEMP/nearby-city.tgz"
+
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+
+          import { createNearbyCity } from '@archoleat/nearby-city';
+          import { createNearbyCityServer } from '@archoleat/nearby-city/http';
+
+          const client = await createNearbyCity({
+            cacheTtlMs: 0,
+            databaseUrl: 'postgres://localhost:1/unused',
+          });
+
+          assert.equal(typeof createNearbyCityServer, 'function');
+          assert.equal((await client.resolve('::1')).error.code, 'PRIVATE_IP');
+
+          await client.close();
+          JS
       - name: Editorconfig
         env:
           GITHUB_TOKEN: ${{ github.token }}
