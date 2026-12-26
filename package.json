@@ -53,8 +53,7 @@
     "dist/index.d.ts",
     "dist/index.js",
     "sql/resolve.sql",
-    "sql/schema.sql",
-    "nginx/*.conf"
+    "sql/schema.sql"
   ],
   "scripts": {
     "start": "node src/server.ts",

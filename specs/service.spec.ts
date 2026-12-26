@@ -291,7 +291,8 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
         echo.close();
       };
 
-      const conf = readFileSync('nginx/nearby-city.conf', 'utf8')
+      const example = join(process.cwd(), 'examples', 'nginx');
+      const conf = readFileSync(join(example, 'nearby-city.conf'), 'utf8')
         .replace(':8090/', ':18090/')
         .replace('$remote_addr', '192.0.2.1');
 
@@ -311,7 +312,7 @@ server {
 listen 127.0.0.1:18093;
 ${conf}
 location / {
-include "${process.cwd()}/nginx/headers.conf";
+include "${join(example, 'headers.conf')}";
 proxy_pass http://127.0.0.1:18092;
 }
 }

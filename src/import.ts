@@ -36,6 +36,7 @@ try {
 
     await pipeline(
       createReadStream(join(folder, 'cities.csv')),
+
       await tx`
         COPY candidates(country_code,name,latitude,longitude,area_km2)
         FROM STDIN CSV HEADER
@@ -47,6 +48,7 @@ try {
     } else {
       await pipeline(
         createReadStream(join(folder, 'networks.csv')),
+
         await tx`COPY incoming FROM STDIN CSV HEADER`.writable(),
       );
     }

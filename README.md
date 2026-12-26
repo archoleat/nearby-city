@@ -115,8 +115,14 @@ Do not run the demo importer on this database.
 
 ## NGINX
 
-Use an NGINX build with the HTTP auth request module. Copy the two
-[snippets](nginx) to /etc/nginx/nearby-city and reload after nginx -t.
+NGINX is optional. The Node.js package excludes the configuration files.
+Download both files from the
+[NGINX examples](https://github.com/archoleat/nearby-city/tree/main/examples/nginx)
+directory.
+
+Use an NGINX build with the HTTP auth request module. Copy both files
+from `examples/nginx/` to `/etc/nginx/nearby-city/`. Add the includes
+below, then run `nginx -t` before reloading NGINX.
 
 ```nginx
 server {

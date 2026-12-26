@@ -24,7 +24,17 @@ jobs:
       - run: bun ci --ignore-scripts
       - run: bun run check
       - run: bun run build
-      - run: bun pm pack --dry-run --ignore-scripts
+      - name: Verify package contents
+        run: |
+          bun pm pack --ignore-scripts --filename "$RUNNER_TEMP/nearby-city.tgz"
+
+          tar -tzf "$RUNNER_TEMP/nearby-city.tgz" > "$RUNNER_TEMP/files"
+
+          if grep -E '^package/(examples|nginx)/' "$RUNNER_TEMP/files"; then
+            echo 'Examples must stay out of the package.' >&2
+
+            exit 1
+          fi
       - run: node --input-type=module -e "import '@archoleat/nearby-city'"
       - name: Editorconfig
         env:

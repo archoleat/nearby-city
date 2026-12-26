@@ -23,12 +23,14 @@ const importMaxMind = async (tx: TransactionSql, folder: string) => {
 
   await pipeline(
     createReadStream(join(folder, 'GeoLite2-City-Locations-en.csv')),
+
     await tx`COPY locations FROM STDIN CSV HEADER`.writable(),
   );
 
   for (const version of [4, 6]) {
     await pipeline(
       createReadStream(join(folder, 'GeoLite2-City-Blocks-IPv' + version + '.csv')),
+
       await tx`COPY blocks FROM STDIN CSV HEADER`.writable(),
     );
   }
