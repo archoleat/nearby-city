@@ -1,5 +1,6 @@
 import { describe, expect, test as spec } from 'bun:test';
 
+import type { ErrorCode } from '#types/error-code.ts';
 import { validateRequest } from '#utils/validate-request.ts';
 
 const testCases = [
@@ -10,7 +11,7 @@ const testCases = [
   ['GET', '?ip=fe80::1%25en0', 'INVALID_IP'],
   ['GET', '?ip=127.0.0.1', 'PRIVATE_IP'],
   ['GET', '?ip=ff02::1', 'UNSUPPORTED_IP'],
-] as const;
+] satisfies [string, string, ErrorCode][];
 
 describe('validateRequest', () => {
   testCases.forEach(([method, query, code]) => {

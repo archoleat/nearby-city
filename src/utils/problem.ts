@@ -7,6 +7,8 @@ const problem = (
   metadata: Record<string, string>,
 ) => {
   const [status, title, detail] = PROBLEMS[code];
+
+  const anchor = code.toLowerCase().replaceAll('_', '-');
   const retryable = status === 503;
   const details: Record<string, unknown>[] = [
     {
@@ -25,13 +27,11 @@ const problem = (
   }
 
   return {
-    type:
-      'https://github.com/archoleat/nearby-city#' +
-      code.toLowerCase().replaceAll('_', '-'),
+    type: `https://github.com/archoleat/nearby-city#${anchor}`,
     title,
     status,
     detail,
-    instance: 'urn:uuid:' + requestId,
+    instance: `urn:uuid:${requestId}`,
     error: { code, message: detail, retryable, details },
   };
 };

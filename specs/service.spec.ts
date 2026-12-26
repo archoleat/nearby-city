@@ -12,36 +12,65 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
-import { afterAll, beforeAll, describe, expect, test as spec } from 'bun:test';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  onTestFinished,
+  test as spec,
+} from 'bun:test';
 
 import { connect } from '#database/connect.ts';
+import type { ErrorCode } from '#types/error-code.ts';
 
 describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
   const database = process.env.DATABASE_URL;
-  let api: ReturnType<typeof spawn>;
-  let dir: string;
   const children = new Set<ReturnType<typeof spawn>>();
-  let stopProxy = async () => {};
-  let closeEcho = () => {};
+  const directories = new Set<string>();
 
-  afterAll(async () => {
-    await stopProxy();
+  let api: ReturnType<typeof spawn>;
 
-    closeEcho();
-
+  afterAll(() => {
     for (const child of children) {
       if (child.exitCode === null && !child.killed) {
         child.kill();
       }
     }
 
-    if (dir) {
+    for (const dir of directories) {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
+  const createDirectory = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nearby-'));
+
+    directories.add(dir);
+
+    return dir;
+  };
+
   const load = (...args: string[]) =>
     execFileSync('node', ['src/import.ts', ...args], { stdio: 'pipe' });
+
+  const waitForServer = async (child: ReturnType<typeof spawn>, port: number) => {
+    for (let i = 0; i < 100; i++) {
+      if (child.exitCode !== null) {
+        throw new Error(`Server on port ${port} exited`);
+      }
+
+      try {
+        await fetch(`http://127.0.0.1:${port}/`);
+
+        return child;
+      } catch {
+        await wait(30);
+      }
+    }
+
+    throw new Error(`Server on port ${port} timed out`);
+  };
 
   const start = async (port: number, min: number, databaseUrl = database) => {
     const child = spawn('node', ['src/server.ts'], {
@@ -58,29 +87,13 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
 
     children.add(child);
 
-    for (let i = 0; i < 100; i++) {
-      if (child.exitCode !== null) {
-        throw new Error('API exited');
-      }
-
-      try {
-        await fetch('http://127.0.0.1:' + port + '/');
-
-        return child;
-      } catch {
-        await wait(30);
-      }
-    }
-
-    throw new Error('API startup timeout');
+    return waitForServer(child, port);
   };
 
   beforeAll(async () => {
     if (!database) {
       throw new Error('Use a disposable DATABASE_URL');
     }
-
-    dir = mkdtempSync(join(tmpdir(), 'nearby-'));
 
     load('data');
 
@@ -93,7 +106,7 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
 
   const lookup = async (ip: string, status = 200, port = 18090) => {
     const res = await fetch(
-      'http://127.0.0.1:' + port + '/v1/resolve?ip=' + encodeURIComponent(ip),
+      `http://127.0.0.1:${port}/v1/resolve?ip=${encodeURIComponent(ip)}`,
     );
 
     expect(res.status).toBe(status);
@@ -177,7 +190,7 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
       ['198.51.100.1', 404, 'COORDINATES_NOT_FOUND'],
       ['198.51.100.2', 404, 'COUNTRY_NOT_SUPPORTED'],
       ['198.51.100.3', 404, 'COUNTRY_NOT_FOUND'],
-    ] as const) {
+    ] satisfies [string, number, ErrorCode][]) {
       const body = await lookup(ip, status);
 
       expect(body.error.code).toBe(code);
@@ -191,15 +204,15 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
       ['/v1/resolve?ip=a&ip=b', 'GET', 400, 'DUPLICATE_IP'],
       ['/v1/resolve', 'POST', 405, 'METHOD_NOT_ALLOWED'],
       ['/missing', 'GET', 404, 'ROUTE_NOT_FOUND'],
-    ] as const) {
-      const response = await fetch('http://127.0.0.1:18090' + path, { method });
+    ] satisfies [string, string, number, ErrorCode][]) {
+      const response = await fetch(`http://127.0.0.1:18090${path}`, { method });
 
       expect(response.status).toBe(status);
       expect(response.headers.get('content-type')).toBe('application/problem+json');
 
       const body = await response.json();
 
-      expect(body.instance).toBe('urn:uuid:' + response.headers.get('x-request-id'));
+      expect(body.instance).toBe(`urn:uuid:${response.headers.get('x-request-id')}`);
       expect(body.error.details[0].reason).toBe(reason);
     }
   });
@@ -237,10 +250,10 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
   spec(
     'should roll back invalid imports and invalidate the cache on commit',
     async () => {
+      const dir = createDirectory();
       const result = await lookup('192.0.2.1');
 
       copyFileSync('data/cities.csv', join(dir, 'cities.csv'));
-
       writeFileSync(join(dir, 'networks.csv'), 'header\ninvalid\n');
 
       expect(() => load(dir)).toThrow();
@@ -281,15 +294,16 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
   spec(
     'should replace spoofed headers and fall back when the API stops',
     async () => {
+      const dir = createDirectory();
       const echo = createServer((req, res) => res.end(JSON.stringify(req.headers)));
 
       echo.listen(18092, '127.0.0.1');
 
       await once(echo, 'listening');
 
-      closeEcho = () => {
+      onTestFinished(() => {
         echo.close();
-      };
+      });
 
       const example = join(process.cwd(), 'examples', 'nginx');
       const conf = readFileSync(join(example, 'nearby-city.conf'), 'utf8')
@@ -321,11 +335,11 @@ proxy_pass http://127.0.0.1:18092;
 
       const nginx = spawn(
         'nginx',
-        ['-e', 'stderr', '-p', dir + '/', '-c', 'nginx.conf', '-g', 'daemon off;'],
+        ['-e', 'stderr', '-p', `${dir}/`, '-c', 'nginx.conf', '-g', 'daemon off;'],
         { stdio: 'inherit' },
       );
 
-      stopProxy = async () => {
+      onTestFinished(async () => {
         if (nginx.exitCode === null && nginx.signalCode === null && nginx.pid) {
           const closed = once(nginx, 'exit');
 
@@ -333,7 +347,7 @@ proxy_pass http://127.0.0.1:18092;
 
           await closed;
         }
-      };
+      });
 
       const viaProxy = async () => {
         const response = await fetch('http://127.0.0.1:18093/path', {
@@ -345,19 +359,7 @@ proxy_pass http://127.0.0.1:18092;
         return response.json();
       };
 
-      for (let i = 0; i < 100; i++) {
-        if (nginx.exitCode !== null) {
-          throw new Error('NGINX exited');
-        }
-
-        try {
-          await fetch('http://127.0.0.1:18093/');
-
-          break;
-        } catch {
-          await wait(30);
-        }
-      }
+      await waitForServer(nginx, 18093);
 
       const headers = await viaProxy();
 

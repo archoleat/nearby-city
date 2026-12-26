@@ -12,6 +12,7 @@ export default [
     },
     rules: {
       curly: 'error',
+      'prefer-template': 'error',
       'simple-import-sort/exports': 'error',
       'simple-import-sort/imports': 'error',
     },

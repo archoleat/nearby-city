@@ -21,10 +21,11 @@ const createNearbyCityServer = async (parameters: Parameters) => {
   }
 
   const db = connect(databaseUrl);
+
   const { dispose, lookup } = await createLookup(db, area, ttl);
 
   const server = createServer(async (req, res) => {
-    const url = new URL('http://localhost/' + req.url?.slice(1));
+    const url = new URL(`http://localhost/${req.url?.slice(1)}`);
     const internal = url.pathname === '/internal/headers';
     const requestId = randomUUID();
 
@@ -35,10 +36,10 @@ const createNearbyCityServer = async (parameters: Parameters) => {
       return;
     }
 
-    const request =
+    const request: ReturnType<typeof validateRequest> =
       internal || url.pathname === '/v1/resolve'
         ? validateRequest(url, req.method)
-        : ({ code: 'ROUTE_NOT_FOUND' } as const);
+        : { code: 'ROUTE_NOT_FOUND' };
 
     const result =
       'code' in request

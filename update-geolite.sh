@@ -1,5 +1,4 @@
 #!/bin/sh
-# Host cron entry point. Keep the netrc file outside the project.
 set -eu
 
 cd "$(dirname "$0")"
@@ -27,6 +26,5 @@ done
 
 cp private/cities.csv "$stage/cities.csv"
 
-# Import with the host user's UID so the temporary files can stay private.
 docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
   -v "$stage:/snapshot:ro" import node src/import.ts /snapshot --maxmind

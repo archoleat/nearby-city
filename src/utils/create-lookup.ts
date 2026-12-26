@@ -5,7 +5,7 @@ import type { LookupResult } from '#types/lookup-result.ts';
 
 const createLookup = async (db: Sql, area: number, ttlMs: number) => {
   const entries = new Map<string, { expires: number; result: LookupResult }>();
-  let timer: NodeJS.Timeout | undefined;
+
   let generation = 0;
   let listening = false;
   let retryAt = 0;
@@ -41,17 +41,19 @@ const createLookup = async (db: Sql, area: number, ttlMs: number) => {
 
   if (ttlMs > 0) {
     await subscribe();
-
-    timer = setInterval(() => {
-      const now = performance.now();
-
-      for (const [ip, entry] of entries) {
-        if (entry.expires <= now) {
-          entries.delete(ip);
-        }
-      }
-    }, 30000).unref();
   }
+
+  const prune = () => {
+    const now = performance.now();
+
+    for (const [ip, entry] of entries) {
+      if (entry.expires <= now) {
+        entries.delete(ip);
+      }
+    }
+  };
+
+  const timer = ttlMs > 0 ? setInterval(prune, 30000).unref() : undefined;
 
   const lookup = async (ip: string, requestId: string): Promise<LookupResult> => {
     const now = performance.now();
@@ -68,7 +70,6 @@ const createLookup = async (db: Sql, area: number, ttlMs: number) => {
 
     if (cached && cached.expires > now) {
       entries.delete(ip);
-
       entries.set(ip, cached);
 
       return cached.result;
@@ -77,7 +78,6 @@ const createLookup = async (db: Sql, area: number, ttlMs: number) => {
     const started = generation;
     const result = await resolve(db, ip, area, requestId);
 
-    // A query started before an import must not repopulate the new snapshot.
     if (result.code === null && started === generation) {
       entries.set(ip, { result, expires: now + ttlMs });
 
@@ -95,7 +95,6 @@ const createLookup = async (db: Sql, area: number, ttlMs: number) => {
 
   const dispose = () => {
     clearInterval(timer);
-
     invalidate();
   };
 
