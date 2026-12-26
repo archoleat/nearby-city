@@ -1,4 +1,4 @@
 export default {
   '*': 'prettier --write --ignore-unknown',
-  '{src,specs}/**/*.ts': 'eslint --fix',
+  '{src/**/*.ts,specs/**/*.ts,rollup.config.ts}': 'eslint --fix',
 };

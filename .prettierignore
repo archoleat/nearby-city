@@ -1,4 +1,9 @@
-bun.lock
-private/
+.editorconfig-checker.json
 *.md
+bun.lock
 dist/
+private/
+
+.gitignore
+.prettierignore
+.remarkignore
