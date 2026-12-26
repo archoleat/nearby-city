@@ -1,6 +1,6 @@
 {
   "name": "@archoleat/nearby-city",
-  "description": "Find the nearest major city in the same country by IP with Node.js, PostGIS and NGINX.",
+  "description": "Find the nearest major city in the same country by IP with Node.js and PostGIS.",
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
@@ -22,7 +22,6 @@
     "geolocation",
     "ipv4",
     "ipv6",
-    "maxmind",
     "nearest-city",
     "nginx",
     "nodejs",
@@ -39,7 +38,6 @@
     "#config/*": "./src/config/*",
     "#database/*": "./src/database/*",
     "#sql/*": "./sql/*",
-    "#src/*": "./src/*",
     "#types/*": "./src/data/types/*",
     "#utils/*": "./src/utils/*"
   },
@@ -56,8 +54,6 @@
     "sql/schema.sql"
   ],
   "scripts": {
-    "start": "node src/server.ts",
-    "import": "node src/import.ts",
     "test": "bun test",
     "check": "tsc && prettier --check . && eslint src specs rollup.config.ts && remark . --quiet --frail",
     "lint:editorconfig": "editorconfig-checker",

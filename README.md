@@ -5,9 +5,9 @@
 
 ## Table of Contents
 
-- [Try it locally](#try-it-locally)
-- [Node.js package](#nodejs-package)
-- [Data](#data)
+- [Usage](#usage)
+- [Database](#database)
+- [Lookup cache](#lookup-cache)
 - [NGINX](#nginx)
 - [HTTP contract](#http-contract)
 - [Development](#development)
@@ -15,60 +15,28 @@
 - [License](#license)
 
 Resolve IPv4 and IPv6 addresses to the nearest major city in the same
-country. PostgreSQL and PostGIS handle the lookup. Run the Node.js
-service directly or use NGINX to forward location headers to your app.
+country using Node.js and PostGIS. Supply your own network and city data.
 
-## Try it locally
+## Usage
 
-```shell
-export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
-
-docker compose up --wait --build
-
-curl 'http://127.0.0.1:8090/v1/resolve?ip=192.0.2.1'
-```
-
-The demo uses reserved IP ranges and illustrative city areas. The example
-resolves to Kobuleti, Georgia. Batumi is the closest qualifying city, about
-25.6 km away. Real IPs need a network dataset.
-
-PostgreSQL selects the most specific IPv4 or IPv6 network. PostGIS ranks
-city centers by spherical distance with no radius cap. The minimum area
-is inclusive. Set `MIN_AREA_KM2` (default 30) per deployment. Use consistent
-city boundaries when preparing areas. IP coordinates are estimates.
-
-### Lookup cache
-
-Each API process keeps up to 4,096 successful lookups in memory, keyed by
-IP address. Both endpoints share the cache. Set `CACHE_TTL_MS` to change
-the 30,000 ms lifetime or use `0` to disable caching. Request IDs are
-generated per request. Errors are never cached.
-
-The importer sends a PostgreSQL notification on commit. Each API process
-uses one dedicated LISTEN connection and clears its cache when notified.
-Direct SQL edits can remain invisible until expiry. Disable caching if
-you require immediate consistency or cannot retain IPs in memory.
-
-## Node.js package
-
-`@archoleat/nearby-city` is private and unpublished. From a local checkout,
-build the ES module and TypeScript declarations with Node.js 26 and Bun.
+`@archoleat/nearby-city` is unpublished. Build the ES module and TypeScript
+declarations from a local checkout with Node.js 26 and Bun.
 
 ```shell
 bun run init
 bun run build
 ```
 
-With a populated PostGIS database and `DATABASE_URL` set, run this example
+Set `DATABASE_URL` to your populated PostgreSQL database. Run this example
 from the project root in an ES module.
 
 ```js
 import { createNearbyCityServer } from '@archoleat/nearby-city';
 
 const server = await createNearbyCityServer({
+  cacheTtlMs: 30000,
   databaseUrl: process.env.DATABASE_URL,
   minAreaKm2: 30,
-  cacheTtlMs: 30000,
 });
 
 server.listen(8090, '127.0.0.1');
@@ -76,42 +44,35 @@ server.listen(8090, '127.0.0.1');
 
 Call `server.close()` on shutdown to release the cache and database pool.
 Each server owns its connections. Importing the module starts no listener.
-Use the importer from this repository to load data before serving requests.
 
-## Data
+## Database
 
-Mount a complete snapshot in `private/` and set `DATA_DIR=private` in
-`.env`. Keep the same random alphanumeric `POSTGRES_PASSWORD` for the
-lifetime of the database volume. Use the CSV columns and order in
-[data](data), including a header, UTF-8 names, uppercase two-letter
-country codes, WGS84 coordinates, areas in km² and accuracy radii in km.
+Prepare your own PostgreSQL database with PostGIS. The package reads two
+tables or compatible views. Use [schema.sql](https://github.com/archoleat/nearby-city/blob/main/sql/schema.sql)
+as a reference for columns, constraints and indexes. Your application
+manages data loading and updates. The package never downloads datasets
+or runs migrations.
 
-For [GeoLite2 City CSV](https://dev.maxmind.com/geoip/docs/databases/city-and-country/)
-set `IMPORT_MODE=--maxmind`. Place the English Locations file and both
-Blocks files alongside your cities.csv instead of networks.csv.
-Supply your own licensed data. Keep credentials and exports private.
+- `networks` maps IPv4 and IPv6 ranges to estimated locations. The most
+  specific network wins. Supply WGS84 coordinates and accuracy in km.
 
-Run `docker compose run --rm import` after replacing the snapshot.
-The importer stages and validates rows before replacing both tables
-in one transaction. A failed import rolls back. Allow disk space for
-the old snapshot, staging tables, indexes and transaction logs.
+- `cities` provides names, centers and areas in km². Match both datasets
+  using uppercase two-letter country codes. PostGIS ranks city centers
+  by spherical distance within the country, without a radius limit.
 
-### Scheduled GeoLite2 refresh
+The minimum area is inclusive. Set `minAreaKm2` to change the default of 30.
 
-With the database running, schedule the following on the Docker host.
-Use a mode 0600 netrc file for download.maxmind.com with the MaxMind
-account ID as login and license key as password. Cron needs curl, unzip
-and Docker Compose on PATH. The task stages private/cities.csv with the
-download and discards temporary files after import.
+## Lookup cache
 
-```cron
-17 3 * * * MAXMIND_NETRC=/etc/nearby.netrc /opt/nearby-city/update-geolite.sh
-```
+Each server caches up to 4,096 successful lookups by IP address across
+both endpoints. Set `cacheTtlMs` to change the default lifetime of
+30,000 ms. Use `0` to disable caching and the dedicated LISTEN connection.
+Request IDs are generated per request. Errors are never cached.
 
-Use the same update command to initialize a fresh database after
-`docker compose up -d db --build && docker compose build import`.
-Start the API with `docker compose up -d --no-deps --build api`.
-Do not run the demo importer on this database.
+To invalidate cached results after updating either table, execute
+`NOTIFY nearby_city_import` in the same transaction as the update.
+PostgreSQL delivers the notification on commit. Without a notification,
+cached results may remain visible until expiry.
 
 ## NGINX
 
@@ -186,16 +147,16 @@ Only retry 503 responses, respecting Retry-After and bounded backoff.
 
 ## Development
 
-Use Bun 1.4.5 for installs and scripts, Node.js 26 for the service,
+Use Bun 1.4.5 for installs and scripts, Node.js 26 for the package,
 PostgreSQL 17 with PostGIS, and NGINX on PATH.
 Run `bun run init` to install dependencies and enable the Husky hooks.
 Run `bun run check` and `bun run lint:editorconfig` before submitting changes.
 Use Conventional Commits for commits and pull request titles.
 
-Run `bun test` for local specs. Integration specs require explicit opt-in.
-Point `DATABASE_URL` at a **disposable**
-database and run `ALLOW_TEST_IMPORT=yes bun run test`. This replaces
-the service tables. The integration suite uses loopback ports 18090–18094.
+Run `bun test` for unit specs. For integration specs, run `bun run build`
+first and set `TEST_DATABASE_URL` to an **empty, disposable** PostGIS database
+before running `bun test`. The suite creates tables, inserts synthetic data,
+and uses loopback ports 18090–18094. Discard the database after each run.
 
 ## Contributing
 

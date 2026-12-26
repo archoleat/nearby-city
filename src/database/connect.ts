@@ -6,8 +6,8 @@ const connect = (databaseUrl: string | undefined, timeout = 75) => {
   }
 
   return postgres(databaseUrl, {
-    connection: { statement_timeout: timeout },
     connect_timeout: 2,
+    connection: { statement_timeout: timeout },
     onnotice: () => {},
   });
 };

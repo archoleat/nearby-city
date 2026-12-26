@@ -13,31 +13,23 @@ export default defineConfig([
   {
     files: ['src/**/*.ts', 'specs/**/*.ts', 'rollup.config.ts'],
     languageOptions: {
-      parser: ts.parser,
       globals: {
         ...globals.node,
         ...globals.es2015,
       },
+      parser: ts.parser,
       parserOptions: {
         ecmaVersion: 'latest',
       },
       sourceType: 'module',
     },
-    settings: {
-      'import/resolver': {
-        typescript: {
-          project: 'tsconfig.json',
-        },
-      },
-    },
     plugins: {
-      'simple-import-sort': importSortPlugin,
       import: importPlugin,
+      'simple-import-sort': importSortPlugin,
       unicorn: unicornPlugin,
     },
     rules: {
       curly: 'error',
-      'prefer-template': 'error',
       'import/exports-last': 'error',
       'import/extensions': ['error', { json: 'always', ts: 'always' }],
       'import/group-exports': 'error',
@@ -46,9 +38,17 @@ export default defineConfig([
       'import/no-namespace': 'error',
       'import/no-unassigned-import': 'error',
       'import/prefer-default-export': 'off',
+      'prefer-template': 'error',
       'simple-import-sort/exports': 'warn',
       'simple-import-sort/imports': 'warn',
       'unicorn/no-unused-properties': 'warn',
+    },
+    settings: {
+      'import/resolver': {
+        typescript: {
+          project: 'tsconfig.json',
+        },
+      },
     },
   },
   prettierConfig,

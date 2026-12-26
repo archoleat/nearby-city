@@ -18,13 +18,13 @@ export default defineConfig([
   {
     external,
     input,
-    plugins: [alias({ entries }), esbuild({ target: 'node26' })],
     output: { file: 'dist/index.js', format: 'es' },
+    plugins: [alias({ entries }), esbuild({ target: 'node26' })],
   },
   {
     external,
     input,
-    plugins: [alias({ entries }), dts()],
     output: { file: 'dist/index.d.ts', format: 'es' },
+    plugins: [alias({ entries }), dts()],
   },
 ]);

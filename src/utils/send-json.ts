@@ -34,28 +34,28 @@ const sendJson = (
   res.end(
     JSON.stringify({
       ...failure,
-      success: !failure,
-      country: row?.country_code
-        ? { code: row.country_code, name: row.country_name }
-        : null,
       city:
         row?.city || row?.latitude != null
           ? {
-              name: row.city,
+              accuracyRadiusKm: row.accuracy_km,
               latitude: row.latitude,
               longitude: row.longitude,
-              accuracyRadiusKm: row.accuracy_km,
+              name: row.city,
             }
           : null,
-      nearestBigCity: row?.name
-        ? {
-            name: row.name,
-            latitude: row.lat,
-            longitude: row.lon,
-            distanceKm: row.km,
-          }
+      country: row?.country_code
+        ? { code: row.country_code, name: row.country_name }
         : null,
       error: failure?.error ?? null,
+      nearestBigCity: row?.name
+        ? {
+            distanceKm: row.km,
+            latitude: row.lat,
+            longitude: row.lon,
+            name: row.name,
+          }
+        : null,
+      success: !failure,
     }),
   );
 };

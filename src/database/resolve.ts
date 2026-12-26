@@ -26,7 +26,7 @@ const resolve = async (
     const code =
       reason instanceof Error && 'code' in reason ? String(reason.code) : 'UNKNOWN';
 
-    console.error(JSON.stringify({ requestId, code }));
+    console.error(JSON.stringify({ code, requestId }));
 
     if (code === '57014') {
       return { code: 'LOOKUP_TIMEOUT', row: null };

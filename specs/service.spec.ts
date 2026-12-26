@@ -1,12 +1,6 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import {
-  copyFileSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,8 +18,8 @@ import {
 import { connect } from '#database/connect.ts';
 import type { ErrorCode } from '#types/error-code.ts';
 
-describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
-  const database = process.env.DATABASE_URL;
+describe.skipIf(!process.env.TEST_DATABASE_URL)('Nearby City', () => {
+  const database = process.env.TEST_DATABASE_URL;
   const children = new Set<ReturnType<typeof spawn>>();
   const directories = new Set<string>();
 
@@ -39,7 +33,7 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
     }
 
     for (const dir of directories) {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, recursive: true });
     }
   });
 
@@ -50,9 +44,6 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
 
     return dir;
   };
-
-  const load = (...args: string[]) =>
-    execFileSync('node', ['src/import.ts', ...args], { stdio: 'pipe' });
 
   const waitForServer = async (child: ReturnType<typeof spawn>, port: number) => {
     for (let i = 0; i < 100; i++) {
@@ -73,14 +64,12 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
   };
 
   const start = async (port: number, min: number, databaseUrl = database) => {
-    const child = spawn('node', ['src/server.ts'], {
+    const child = spawn('node', ['specs/fixtures/server.js'], {
       env: {
         ...process.env,
-        CACHE_TTL_MS: '30000',
         DATABASE_URL: databaseUrl,
-        PORT: String(port),
         MIN_AREA_KM2: String(min),
-        HOST: '127.0.0.1',
+        PORT: String(port),
       },
       stdio: 'inherit',
     });
@@ -91,16 +80,21 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
   };
 
   beforeAll(async () => {
-    if (!database) {
-      throw new Error('Use a disposable DATABASE_URL');
-    }
+    const db = connect(database, 0);
 
-    load('data');
+    try {
+      await db.begin(async (tx) => {
+        await tx.file('sql/schema.sql');
+        await tx.file('specs/fixtures/locations.sql');
+      });
+    } finally {
+      await db.end();
+    }
 
     api = await start(18090, 30);
   }, 15000);
 
-  spec('should report readiness after the demo import', async () => {
+  spec('should report readiness with populated tables', async () => {
     expect((await fetch('http://127.0.0.1:18090/ready')).status).toBe(204);
   });
 
@@ -247,49 +241,32 @@ describe.skipIf(process.env.ALLOW_TEST_IMPORT !== 'yes')('Nearby City', () => {
     expect(await internal.text()).toBe('');
   });
 
-  spec(
-    'should roll back invalid imports and invalidate the cache on commit',
-    async () => {
-      const dir = createDirectory();
-      const result = await lookup('192.0.2.1');
+  spec('should invalidate cached results on a committed notification', async () => {
+    const db = connect(database, 0);
 
-      copyFileSync('data/cities.csv', join(dir, 'cities.csv'));
-      writeFileSync(join(dir, 'networks.csv'), 'header\ninvalid\n');
+    try {
+      expect((await lookup('192.0.2.130')).nearestBigCity.name).toBe('Tbilisi');
 
-      expect(() => load(dir)).toThrow();
-      expect(await lookup('192.0.2.1')).toEqual(result);
+      await db.begin(async (tx) => {
+        await tx`UPDATE cities SET name = 'Updated' WHERE name = 'Tbilisi'`;
+        await tx`NOTIFY nearby_city_import`;
 
-      writeFileSync(
-        join(dir, 'GeoLite2-City-Locations-en.csv'),
-        'header\n1,en,AS,Asia,GE,Georgia,,,,,Kobuleti,,Asia/Tbilisi,0\n',
-      );
-      writeFileSync(join(dir, 'GeoLite2-City-Blocks-IPv6.csv'), 'header\n');
-      writeFileSync(
-        join(dir, 'GeoLite2-City-Blocks-IPv4.csv'),
-        'header\n192.0.2.0/24,1,1,,0,0,,41.821,41.779,50,\n',
-      );
+        expect((await lookup('192.0.2.130')).nearestBigCity.name).toBe('Tbilisi');
+      });
 
-      expect(() => load(dir, '--maxmind')).toThrow(/Expected IPv4 and IPv6 blocks/);
-      expect((await lookup('2001:db8::2')).nearestBigCity.name).toBe('Kutaisi');
+      for (let i = 0; i < 50; i++) {
+        if ((await lookup('192.0.2.130')).nearestBigCity.name === 'Updated') {
+          return;
+        }
 
-      writeFileSync(
-        join(dir, 'GeoLite2-City-Blocks-IPv6.csv'),
-        'header\n2001:db8::/32,1,1,,0,0,,41.821,41.779,50,\n',
-      );
+        await wait(20);
+      }
 
-      await lookup('192.0.2.130');
-
-      load(dir, '--maxmind');
-
-      expect((await lookup('192.0.2.130')).nearestBigCity.name).toBe('Batumi');
-
-      load('data', 'demo');
-
-      expect(await lookup('2001:db8::2')).toEqual(result);
-
-      load('data');
-    },
-  );
+      throw new Error('Cache was not invalidated');
+    } finally {
+      await db.end();
+    }
+  });
 
   spec(
     'should replace spoofed headers and fall back when the API stops',

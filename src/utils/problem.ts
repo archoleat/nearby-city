@@ -12,10 +12,10 @@ const problem = (
   const retryable = status === 503;
   const details: Record<string, unknown>[] = [
     {
+      metadata,
       '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
       domain: 'nearby-city.archoleat',
       reason: code,
-      metadata,
     },
   ];
 
@@ -27,12 +27,12 @@ const problem = (
   }
 
   return {
-    type: `https://github.com/archoleat/nearby-city#${anchor}`,
-    title,
-    status,
     detail,
+    status,
+    title,
+    error: { code, details, retryable, message: detail },
     instance: `urn:uuid:${requestId}`,
-    error: { code, message: detail, retryable, details },
+    type: `https://github.com/archoleat/nearby-city#${anchor}`,
   };
 };
 
