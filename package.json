@@ -1,6 +1,6 @@
 {
   "name": "@archoleat/nearby-city",
-  "description": "Find the nearest major city in the same country by IP with Node.js and PostGIS.",
+  "description": "Find the nearest major city in the same country by IP with Node.js and PostGIS. (AI)",
   "version": "0.0.0",
   "publishConfig": {
     "access": "public"
