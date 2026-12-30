@@ -40,15 +40,46 @@ to an empty database.
 
 ```shell
 export DATABASE_URL='postgres://user:password@localhost:5432/nearby'
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f node_modules/@archoleat/nearby-city/sql/schema.sql
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+  -f node_modules/@archoleat/nearby-city/sql/schema.sql
 ```
 
 For the demo, download [locations.sql](https://github.com/archoleat/nearby-city/blob/main/specs/fixtures/locations.sql)
 and run `psql "$DATABASE_URL" -f locations.sql`. Supply real data in production.
 
+Choose one lookup method. Pass the IP to [Node.js](#nodejs) or use the
+[HTTP server](#http-server) with [NGINX](#nginx).
+
+### Node.js
+
+Only accept requests from your proxy. In the NGINX `location` block, set
+the visitor's IP.
+
+```nginx
+proxy_set_header X-Real-IP $remote_addr;
+```
+
+Create one client and call `client.close()` on shutdown.
+
+```js
+import { createNearbyCity } from '@archoleat/nearby-city';
+
+const client = await createNearbyCity({ databaseUrl: process.env.DATABASE_URL });
+```
+
+Pass one IPv4 or IPv6 address from a Web `Request` to `resolve()`.
+
+```js
+const ip = request.headers.get('X-Real-IP');
+const result = ip ? await client.resolve(ip) : null;
+
+const nearestBigCity = result?.nearestBigCity?.name ?? null;
+```
+
 ### HTTP server
 
-Save as `server.mjs` and run `node server.mjs`.
+For the NGINX lookup below, save this as `server.mjs` and run `node server.mjs`.
 
 ```js
 import { createNearbyCityServer } from '@archoleat/nearby-city/http';
@@ -68,16 +99,34 @@ For the demo IP, `city.name` is `Kobuleti` and `nearestBigCity.name` is `Batumi`
 
 ### NGINX
 
-Enable [auth_request](https://nginx.org/en/docs/http/ngx_http_auth_request_module.html)
-and copy both [NGINX files](https://github.com/archoleat/nearby-city/tree/main/examples/nginx)
-to `/etc/nginx/nearby-city/`. Replace port 3000 with your app's port.
+Enable [auth_request](https://nginx.org/en/docs/http/ngx_http_auth_request_module.html).
+NGINX sends the visitor's IP to port 8090 and forwards the result to
+your app on port 3000.
 
 ```nginx
 server {
-  include /etc/nginx/nearby-city/nearby-city.conf;
+  location = /_nearby_lookup {
+    internal;
+
+    proxy_method GET;
+    proxy_pass_request_body off;
+    proxy_pass_request_headers off;
+    proxy_set_header Content-Length "";
+
+    proxy_pass http://127.0.0.1:8090/internal/headers?ip=$remote_addr;
+  }
 
   location / {
-    include /etc/nginx/nearby-city/headers.conf;
+    auth_request /_nearby_lookup;
+
+    auth_request_set $country_code $upstream_http_x_country_code;
+    auth_request_set $city $upstream_http_x_city;
+    auth_request_set $nearest_city $upstream_http_x_nearest_big_city;
+
+    proxy_set_header X-Country-Code $country_code;
+    proxy_set_header X-City $city;
+    proxy_set_header X-Nearest-Big-City $nearest_city;
+
     proxy_pass http://127.0.0.1:3000;
   }
 }
@@ -87,43 +136,41 @@ server {
 sudo nginx -t && sudo nginx -s reload
 ```
 
-Keep both upstreams private. If NGINX sits behind a proxy, configure
+Keep both upstreams private. Behind a proxy, configure
 [trusted proxies](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
-so `$remote_addr` contains the visitor's IP.
+so `$remote_addr` is the visitor's IP.
 
-Read the incoming headers in your app. Local requests can lack location data.
-
-```js
-const getLocation = (request) => {
-  const city = request.headers.get('X-Nearest-Big-City');
-
-  return {
-    city: city ? decodeURIComponent(city) : null,
-    country: request.headers.get('X-Country-Code'),
-  };
-};
-```
-
-### Node.js
-
-To look up an IP directly without NGINX or an HTTP server, use the client.
+The lookup is complete. Read the headers without calling `resolve()` again.
 
 ```js
-import { createNearbyCity } from '@archoleat/nearby-city';
+const readCity = (value) => (value ? decodeURIComponent(value) : null);
 
-const client = await createNearbyCity({ databaseUrl: process.env.DATABASE_URL });
-
-try {
-  const result = await client.resolve('192.0.2.1');
-
-  console.log(result.success ? result.nearestBigCity.name : result.error.code);
-} finally {
-  await client.close();
-}
+const countryCode = request.headers.get('X-Country-Code');
+const city = readCity(request.headers.get('X-City'));
+const nearestBigCity = readCity(request.headers.get('X-Nearest-Big-City'));
 ```
 
-<details>
-<summary>HTTP error codes</summary>
+The example sets the first three headers. Use the
+[full configuration](https://github.com/archoleat/nearby-city/tree/main/examples/nginx)
+for all headers and to keep serving requests if the lookup server is down.
+
+| Header                         | Demo value        |
+| ------------------------------ | ----------------- |
+| `X-Country-Code`               | `GE`              |
+| `X-City`                       | `Kobuleti`        |
+| `X-Nearest-Big-City`           | `Batumi`          |
+| `X-Country-Name`               | `Georgia`         |
+| `X-Latitude`                   | `41.821`          |
+| `X-Longitude`                  | `41.779`          |
+| `X-Accuracy-Km`                | `50`              |
+| `X-Nearest-Big-City-Latitude`  | `41.6168`         |
+| `X-Nearest-Big-City-Longitude` | `41.6367`         |
+| `X-Nearest-Big-City-Distance`  | About 25.59 km    |
+| `X-Geo-Error`                  | Absent on success |
+
+### HTTP error codes
+
+Use `error.code` in JSON or `X-Geo-Error` in the full NGINX configuration.
 
 | HTTP | Reason | Meaning |
 | ---- | ------ | ------- |
@@ -142,8 +189,6 @@ try {
 | 503  | <a id="lookup-timeout"></a>LOOKUP_TIMEOUT               | Lookup timed out        |
 | 503  | <a id="database-unavailable"></a>DATABASE_UNAVAILABLE   | Database unavailable    |
 | 500  | <a id="internal-error"></a>INTERNAL_ERROR               | Internal error          |
-
-</details>
 
 ## Contributing
 
