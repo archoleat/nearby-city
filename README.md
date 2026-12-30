@@ -17,7 +17,8 @@
 - [Contributing](#contributing)
 - [License](#license)
 
-Find the nearest major city in a visitor's country by IP address.
+Find the nearest major city in the same country using a GeoNames ID
+and your own cities table.
 
 ## Installation
 
@@ -29,119 +30,82 @@ bun i @archoleat/nearby-city
 
 ### Database
 
-Set `DATABASE_URL` and apply the [schema](https://github.com/archoleat/nearby-city/blob/main/sql/schema.sql)
-to an empty PostgreSQL database with PostGIS.
+Load your cities once at startup. Include small towns as lookup origins.
+This example uses an existing SQL client and a PostgreSQL table.
 
-```shell
-export DATABASE_URL='postgres://user:password@localhost:5432/nearby'
+```js
+import { createNearbyCity } from '@archoleat/nearby-city';
 
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
-  -f node_modules/@archoleat/nearby-city/sql/schema.sql
+const cities = await sql`
+  SELECT geoname_id::int AS "geonameId", name, country_code AS "countryCode",
+         latitude::float8, longitude::float8, population::int AS population
+  FROM cities
+`;
+
+const nearbyCity = createNearbyCity(cities);
 ```
 
-For the demo, download [locations.sql](https://github.com/archoleat/nearby-city/blob/main/specs/fixtures/locations.sql)
-and run `psql "$DATABASE_URL" -f locations.sql`. In production, load IP ranges
-into `networks` and city centers and areas into `cities`.
+Each row needs a unique [GeoNames](https://www.geonames.org/) ID, a name,
+a two-letter uppercase country code, numeric coordinates and population.
+
+Reuse the lookup across requests. It caches results in memory by known ID.
+Call `createNearbyCity` again with fresh rows when your data changes.
 
 ### NGINX
 
-Forward the visitor's IP to your app. Add this line to the `location` block
-that proxies requests to Node.js.
+With [GeoIP2](https://github.com/leev/ngx_http_geoip2_module) enabled,
+add this to `http` and adjust the path to your GeoLite2 City database.
 
 ```nginx
-proxy_set_header X-Real-IP $remote_addr;
+geoip2 /etc/nginx/GeoLite2-City.mmdb {
+  $geoip2_city_id city geoname_id;
+}
+```
+
+In the `location` block that proxies requests to your app, set the header.
+
+```nginx
+proxy_set_header X-City-ID $geoip2_city_id;
 ```
 
 ```shell
 sudo nginx -t && sudo nginx -s reload
 ```
 
-Only accept requests from NGINX. If another proxy sits in front of NGINX,
-configure [trusted proxies](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
-so `$remote_addr` contains the visitor's IP.
+Only accept requests from NGINX. Behind a CDN or load balancer, configure
+[trusted proxies](https://nginx.org/en/docs/http/ngx_http_realip_module.html).
 
-### Node.js
+### Lookup
 
-Create one client and call `client.close()` on shutdown.
-
-```js
-import { createNearbyCity } from '@archoleat/nearby-city';
-
-const client = await createNearbyCity({ databaseUrl: process.env.DATABASE_URL });
-```
-
-In your request handler, pass the IP to `resolve()`. The client looks up the
-country and coordinates in `networks`, then finds the nearest large city
-in `cities`.
+Pass the header directly from a Web `Request`.
 
 ```js
-const ip = request.headers.get('X-Real-IP');
-const result = ip ? await client.resolve(ip) : null;
-
-const nearestBigCity = result?.nearestBigCity?.name ?? null;
+const city = nearbyCity(request.headers.get('X-City-ID'));
 ```
 
-### HTTP server
+For example, `613762` (Kobuleti) can return Batumi.
 
-For a standalone HTTP API, save this as `server.mjs` and run `node server.mjs`.
-
-```js
-import { createNearbyCityServer } from '@archoleat/nearby-city/http';
-
-const server = await createNearbyCityServer({
-  databaseUrl: process.env.DATABASE_URL,
-});
-
-server.listen(8090, '127.0.0.1');
+```json
+{
+  "geonameId": 615532,
+  "name": "Batumi",
+  "countryCode": "GE",
+  "distanceKm": 24.62
+}
 ```
 
-```shell
-curl 'http://127.0.0.1:8090/v1/resolve?ip=192.0.2.1'
-```
+The nearest city must have at least 100,000 residents by default.
+Use `createNearbyCity(cities, 50000)` to change the minimum.
 
-For the demo IP, `city.name` is `Kobuleti` and `nearestBigCity.name` is `Batumi`.
+| Input | Result |
+| ----- | ------ |
+| Known ID | Nearest qualifying city in the same country |
+| Origin meets the minimum | The origin itself, 0 km away |
+| Missing, invalid or unknown ID | `null` |
+| No qualifying city in the country | `null` |
 
-#### Response headers
-
-For [proxy integrations](https://github.com/archoleat/nearby-city/tree/main/examples/nginx),
-`GET /internal/headers?ip=192.0.2.1` returns the result in response headers
-with status `204`. Keep this endpoint private.
-
-| Header                         | Demo value        |
-| ------------------------------ | ----------------- |
-| `X-Country-Code`               | `GE`              |
-| `X-City`                       | `Kobuleti`        |
-| `X-Nearest-Big-City`           | `Batumi`          |
-| `X-Country-Name`               | `Georgia`         |
-| `X-Latitude`                   | `41.821`          |
-| `X-Longitude`                  | `41.779`          |
-| `X-Accuracy-Km`                | `50`              |
-| `X-Nearest-Big-City-Latitude`  | `41.6168`         |
-| `X-Nearest-Big-City-Longitude` | `41.6367`         |
-| `X-Nearest-Big-City-Distance`  | About 25.59 km    |
-| `X-Geo-Error`                  | Absent on success |
-
-### HTTP error codes
-
-Read `error.code` from `/v1/resolve` or `X-Geo-Error` from `/internal/headers`.
-
-| HTTP | Reason | Meaning |
-| ---- | ------ | ------- |
-| 400  | <a id="missing-ip"></a>MISSING_IP                       | Missing IP address      |
-| 400  | <a id="duplicate-ip"></a>DUPLICATE_IP                   | Ambiguous IP address    |
-| 400  | <a id="invalid-ip"></a>INVALID_IP                       | Invalid IP address      |
-| 400  | <a id="private-ip"></a>PRIVATE_IP                       | Local IP address        |
-| 400  | <a id="unsupported-ip"></a>UNSUPPORTED_IP               | Unsupported IP address  |
-| 405  | <a id="method-not-allowed"></a>METHOD_NOT_ALLOWED       | Method not allowed      |
-| 404  | <a id="route-not-found"></a>ROUTE_NOT_FOUND             | Route not found         |
-| 404  | <a id="geolocation-failed"></a>GEOLOCATION_FAILED       | Network not found       |
-| 404  | <a id="country-not-found"></a>COUNTRY_NOT_FOUND         | Country unknown         |
-| 404  | <a id="country-not-supported"></a>COUNTRY_NOT_SUPPORTED | Country not supported   |
-| 404  | <a id="coordinates-not-found"></a>COORDINATES_NOT_FOUND | Coordinates unavailable |
-| 404  | <a id="no-nearby-big-city"></a>NO_NEARBY_BIG_CITY       | No qualifying city      |
-| 503  | <a id="lookup-timeout"></a>LOOKUP_TIMEOUT               | Lookup timed out        |
-| 503  | <a id="database-unavailable"></a>DATABASE_UNAVAILABLE   | Database unavailable    |
-| 500  | <a id="internal-error"></a>INTERNAL_ERROR               | Internal error          |
+Upgrading from v1? Replace `client.resolve(ip)` with `nearbyCity(cityId)`.
+The HTTP server and IP lookup have been removed.
 
 ## Contributing
 

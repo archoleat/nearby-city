@@ -1,6 +1,6 @@
 {
   "name": "@archoleat/nearby-city",
-  "description": "Find the nearest major city in the same country by IP with Node.js and PostGIS. (AI)",
+  "description": "Find the nearest major city in the same country by GeoNames city ID. (AI)",
   "version": "1.0.1",
   "publishConfig": {
     "access": "public"
@@ -20,15 +20,12 @@
   },
   "keywords": [
     "archoleat",
-    "geoip",
-    "geolocation",
-    "ipv4",
-    "ipv6",
+    "city",
+    "geonames",
+    "geoip2",
     "nearest-city",
     "nginx",
     "nodejs",
-    "postgis",
-    "postgresql",
     "typescript"
   ],
   "engines": {
@@ -36,32 +33,15 @@
   },
   "type": "module",
   "types": "./dist/index.d.ts",
-  "imports": {
-    "#config/*": "./src/config/*",
-    "#database/*": "./src/database/*",
-    "#sql/*": "./sql/*",
-    "#types/*": "./src/data/types/*",
-    "#utils/*": "./src/utils/*"
-  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    },
-    "./http": {
-      "types": "./dist/http.d.ts",
-      "import": "./dist/http.js"
     }
   },
   "files": [
-    "dist/core.d.ts",
-    "dist/core.js",
-    "dist/http.d.ts",
-    "dist/http.js",
     "dist/index.d.ts",
-    "dist/index.js",
-    "sql/resolve.sql",
-    "sql/schema.sql"
+    "dist/index.js"
   ],
   "scripts": {
     "test": "bun test",
@@ -70,9 +50,6 @@
     "init": "bun ci --ignore-scripts && husky",
     "build": "rollup -c rollup.config.ts"
   },
-  "dependencies": {
-    "postgres": "^4.3.0"
-  },
   "devDependencies": {
     "@archoleat/commitlint-define-config": "^1.1.7",
     "@archoleat/prettier-define-config": "^1.2.7",
@@ -80,7 +57,6 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
-    "@rollup/plugin-alias": "^6.1.0",
     "@semantic-release/changelog": "^8.0.0",
     "@semantic-release/git": "^12.0.0",
     "@types/bun": "^1.5.0",

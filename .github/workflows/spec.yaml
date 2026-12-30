@@ -8,9 +8,9 @@ on:
     branches:
       - main
     paths:
-      - '*' # Package files, build config and README
-      - 's*/**' # src, specs and sql
-      - 'examples/nginx/**'
+      - '*'
+      - 'src/**'
+      - 'specs/**'
 
 permissions:
   contents: read
@@ -21,21 +21,6 @@ jobs:
 
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
-    services:
-      postgres:
-        image: postgis/postgis:17-3.5
-        env:
-          POSTGRES_DB: nearby
-          POSTGRES_PASSWORD: localci
-          POSTGRES_USER: nearby
-        ports:
-          - 55440:5432
-        options: >-
-          --health-cmd "pg_isready -U nearby -d nearby -h 127.0.0.1"
-          --health-interval 3s
-          --health-timeout 3s
-          --health-retries 30
 
     steps:
       - name: Checkout Repository
@@ -57,9 +42,6 @@ jobs:
       - name: Install Dependencies
         run: bun ci --ignore-scripts
 
-      - name: Install NGINX
-        run: sudo apt-get update -qq && sudo apt-get install -y nginx
-
       - name: Check Types
         run: bun run tsc
 
@@ -67,9 +49,4 @@ jobs:
         run: bun run build
 
       - name: Specs
-        env:
-          TEST_DATABASE_URL: postgres://nearby:localci@127.0.0.1:55440/nearby
         run: bun test
-
-      - name: Verify Package Contents
-        run: bash specs/verify-package.sh

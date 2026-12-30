@@ -1,46 +1,57 @@
-import { randomUUID } from 'node:crypto';
+import type { City, NearbyCity } from './data/types/city.ts';
+import { findNearest } from './utils/find-nearest.ts';
+import { validateCity } from './utils/validate-city.ts';
 
-import { PROBLEMS } from '#config/problems.ts';
-import type { Parameters } from '#types/parameters.ts';
-import type { Result } from '#types/result.ts';
-import { createResolver } from '#utils/create-resolver.ts';
-import { location } from '#utils/location.ts';
-import { validateIp } from '#utils/validate-ip.ts';
+const createNearbyCity = (cities: readonly City[], minPopulation = 100_000) => {
+  if (!Number.isSafeInteger(minPopulation) || minPopulation < 0) {
+    throw new RangeError('Invalid minimum population');
+  }
 
-const createNearbyCity = async (parameters: Parameters) => {
-  const resolver = await createResolver(parameters);
+  const byId = new Map<number, City>();
+  const byCountry = new Map<string, City[]>();
+  const cache = new Map<number, NearbyCity | null>();
 
-  const resolve = async (ip: string): Promise<Result> => {
-    const { code, row } = await resolver.resolve(validateIp(ip), randomUUID());
-    const { city, country, nearestBigCity } = location(row);
+  for (const city of cities) {
+    validateCity(city);
 
-    if (code) {
-      const [status, , message] = PROBLEMS[code];
-
-      return {
-        city,
-        country,
-        error: { code, message, retryable: status === 503 },
-        nearestBigCity: null,
-        success: false,
-      };
+    if (byId.has(city.geonameId)) {
+      throw new Error(`Duplicate GeoNames ID: ${city.geonameId}`);
     }
 
-    if (!country || !nearestBigCity) {
-      throw new Error('Incomplete city result');
+    const row = { ...city };
+
+    byId.set(row.geonameId, row);
+
+    if (row.population >= minPopulation) {
+      const candidates = byCountry.get(row.countryCode) ?? [];
+
+      candidates.push(row);
+      byCountry.set(row.countryCode, candidates);
+    }
+  }
+
+  return (cityId: string | number | null | undefined): NearbyCity | null => {
+    if (typeof cityId === 'string' && !/^[1-9]\d*$/.test(cityId)) {
+      return null;
     }
 
-    return { city, country, nearestBigCity, error: null, success: true };
+    const id = typeof cityId === 'string' ? Number(cityId) : cityId;
+    const origin = id == null ? undefined : byId.get(id);
+
+    if (!origin) {
+      return null;
+    }
+
+    let result = cache.get(origin.geonameId);
+
+    if (result === undefined) {
+      result = findNearest(origin, byCountry.get(origin.countryCode) ?? []);
+      cache.set(origin.geonameId, result);
+    }
+
+    return result && { ...result };
   };
-
-  return { resolve, close: resolver.close };
 };
 
-const createNearbyCityServer = async (parameters: Parameters) => {
-  const http = await import('./http.ts');
-
-  return http.createNearbyCityServer(parameters);
-};
-
-export { createNearbyCity, createNearbyCityServer };
-export type { Parameters, Result };
+export { createNearbyCity };
+export type { City, NearbyCity };
