@@ -13,7 +13,6 @@
 ## Table of Contents
 
 - [Installation](#installation)
-- [Runtime](#runtime)
 - [Usage](#usage)
 - [Contributing](#contributing)
 - [License](#license)
@@ -26,17 +25,12 @@ Find the nearest major city in a visitor's country by IP address.
 bun i @archoleat/nearby-city
 ```
 
-## Runtime
-
-Node.js 26+ and PostgreSQL with PostGIS. Supply IP ranges in `networks`
-and city centers and areas in `cities`. The default minimum area is 30 km².
-
 ## Usage
 
 ### Database
 
 Set `DATABASE_URL` and apply the [schema](https://github.com/archoleat/nearby-city/blob/main/sql/schema.sql)
-to an empty database.
+to an empty PostgreSQL database with PostGIS.
 
 ```shell
 export DATABASE_URL='postgres://user:password@localhost:5432/nearby'
@@ -46,7 +40,8 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
 ```
 
 For the demo, download [locations.sql](https://github.com/archoleat/nearby-city/blob/main/specs/fixtures/locations.sql)
-and run `psql "$DATABASE_URL" -f locations.sql`. Supply real data in production.
+and run `psql "$DATABASE_URL" -f locations.sql`. In production, load IP ranges
+into `networks` and city centers and areas into `cities`.
 
 ### NGINX
 
