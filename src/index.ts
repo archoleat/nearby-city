@@ -1,57 +1,84 @@
+import type { CityAdapter, NearbyCityOptions } from './data/types/adapter.ts';
 import type { City, NearbyCity } from './data/types/city.ts';
-import { findNearest } from './utils/find-nearest.ts';
-import { validateCity } from './utils/validate-city.ts';
+import { createCache } from './utils/create-cache.ts';
+import { loadCity } from './utils/load-city.ts';
 
-const createNearbyCity = (cities: readonly City[], minPopulation = 100_000) => {
-  if (!Number.isSafeInteger(minPopulation) || minPopulation < 0) {
-    throw new RangeError('Invalid minimum population');
+const createNearbyCity = (adapter: NearbyCityOptions) => {
+  const {
+    minPopulation = 100_000,
+    cacheSize = 1000,
+    cacheTtlMs = 300_000,
+  } = adapter;
+
+  if (
+    typeof adapter.findCity !== 'function' ||
+    typeof adapter.findMajorCities !== 'function'
+  ) {
+    throw new TypeError('Expected findCity and findMajorCities functions');
   }
 
-  const byId = new Map<number, City>();
-  const byCountry = new Map<string, City[]>();
-  const cache = new Map<number, NearbyCity | null>();
-
-  for (const city of cities) {
-    validateCity(city);
-
-    if (byId.has(city.geonameId)) {
-      throw new Error(`Duplicate GeoNames ID: ${city.geonameId}`);
-    }
-
-    const row = { ...city };
-
-    byId.set(row.geonameId, row);
-
-    if (row.population >= minPopulation) {
-      const candidates = byCountry.get(row.countryCode) ?? [];
-
-      candidates.push(row);
-      byCountry.set(row.countryCode, candidates);
+  for (const [name, value] of Object.entries({
+    minPopulation,
+    cacheSize,
+    cacheTtlMs,
+  })) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new RangeError(`Invalid ${name}`);
     }
   }
 
-  return (cityId: string | number | null | undefined): NearbyCity | null => {
+  const cache = createCache(cacheSize, cacheTtlMs);
+  const pending = new Map<number, Promise<NearbyCity | null>>();
+
+  return async (
+    cityId: string | number | null | undefined,
+  ): Promise<NearbyCity | null> => {
     if (typeof cityId === 'string' && !/^[1-9]\d*$/.test(cityId)) {
       return null;
     }
 
     const id = typeof cityId === 'string' ? Number(cityId) : cityId;
-    const origin = id == null ? undefined : byId.get(id);
 
-    if (!origin) {
+    if (id == null || !Number.isSafeInteger(id) || id <= 0) {
       return null;
     }
 
-    let result = cache.get(origin.geonameId);
+    const cached = cache.get(id);
 
-    if (result === undefined) {
-      result = findNearest(origin, byCountry.get(origin.countryCode) ?? []);
-      cache.set(origin.geonameId, result);
+    if (cached) {
+      return { ...cached };
     }
 
-    return result && { ...result };
+    const active = pending.get(id);
+
+    if (active) {
+      const city = await active;
+
+      return city && { ...city };
+    }
+
+    const lookup = loadCity(adapter, id, minPopulation);
+
+    // Bound in-flight bookkeeping too. Excess lookups bypass the cache.
+    if (cacheTtlMs === 0 || pending.size >= cacheSize) {
+      return lookup;
+    }
+
+    pending.set(id, lookup);
+
+    try {
+      const city = await lookup;
+
+      if (city) {
+        cache.set(id, city);
+      }
+
+      return city && { ...city };
+    } finally {
+      pending.delete(id);
+    }
   };
 };
 
 export { createNearbyCity };
-export type { City, NearbyCity };
+export type { City, CityAdapter, NearbyCity, NearbyCityOptions };

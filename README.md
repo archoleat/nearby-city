@@ -30,26 +30,39 @@ bun i @archoleat/nearby-city
 
 ### Database
 
-Load your cities once at startup. Include small towns as lookup origins.
-This example uses an existing SQL client and a PostgreSQL table.
+Create one lookup and reuse it across requests. This example uses your
+existing PostgreSQL client and a table keyed by
+[GeoNames](https://www.geonames.org/) ID.
 
 ```js
 import { createNearbyCity } from '@archoleat/nearby-city';
 
-const cities = await sql`
+const select = `
   SELECT geoname_id::int AS "geonameId", name, country_code AS "countryCode",
          latitude::float8, longitude::float8, population::int AS population
   FROM cities
 `;
 
-const nearbyCity = createNearbyCity(cities);
+const nearbyCity = createNearbyCity({
+  async findCity(id) {
+    const { rows } = await db.query(`${select} WHERE geoname_id = $1`, [id]);
+
+    return rows[0];
+  },
+
+  async findMajorCities(countryCode, minPopulation) {
+    const { rows } = await db.query(
+      `${select} WHERE country_code = $1 AND population >= $2`,
+      [countryCode, minPopulation],
+    );
+
+    return rows;
+  },
+});
 ```
 
-Each row needs a unique [GeoNames](https://www.geonames.org/) ID, a name,
-a two-letter uppercase country code, numeric coordinates and population.
-
-Reuse the lookup across requests. It caches results in memory by known ID.
-Call `createNearbyCity` again with fresh rows when your data changes.
+Use numeric IDs, coordinates and populations, and uppercase two-letter
+country codes. Index `geoname_id` and `(country_code, population)`.
 
 ### NGINX
 
@@ -80,7 +93,7 @@ Only accept requests from NGINX. Behind a CDN or load balancer, configure
 Pass the header directly from a Web `Request`.
 
 ```js
-const city = nearbyCity(request.headers.get('X-City-ID'));
+const city = await nearbyCity(request.headers.get('X-City-ID'));
 ```
 
 For example, `613762` (Kobuleti) can return Batumi.
@@ -94,8 +107,8 @@ For example, `613762` (Kobuleti) can return Batumi.
 }
 ```
 
-The nearest city must have at least 100,000 residents by default.
-Use `createNearbyCity(cities, 50000)` to change the minimum.
+The first lookup fetches the origin by ID. Only smaller towns need a
+second query for major cities in the same country.
 
 | Input | Result |
 | ----- | ------ |
@@ -104,7 +117,21 @@ Use `createNearbyCity(cities, 50000)` to change the minimum.
 | Missing, invalid or unknown ID | `null` |
 | No qualifying city in the country | `null` |
 
-Upgrading from v1? Replace `client.resolve(ip)` with `nearbyCity(cityId)`.
+### Options
+
+Pass these alongside `findCity` and `findMajorCities`.
+
+| Option | Default | Meaning |
+| ------ | ------- | ------- |
+| `minPopulation` | `100000` | Minimum population for a major city |
+| `cacheSize` | `1000` | Maximum results per lookup instance |
+| `cacheTtlMs` | `300000` | Lifetime in milliseconds from a successful lookup |
+
+Cache hits skip both queries. The least recently used result is evicted
+first. Hits do not extend the TTL. Set either cache option to `0` to
+disable caching. Missing results and errors are never cached.
+
+Upgrading from v1? Replace `client.resolve(ip)` with `await nearbyCity(cityId)`.
 The HTTP server and IP lookup have been removed.
 
 ## Contributing

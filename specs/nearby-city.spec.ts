@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, mock, test } from 'bun:test';
 
 import { type City, createNearbyCity } from '../src/index.ts';
 
@@ -20,19 +20,26 @@ const major = {
 };
 
 describe('createNearbyCity', () => {
-  test('finds the nearest major city in the country from X-City-ID', () => {
-    const nearbyCity = createNearbyCity([
-      origin,
-      { ...major, geonameId: 3, longitude: 3 },
-      { ...major, geonameId: 4, longitude: 0.2, population: 99_999 },
-      { ...major, geonameId: 5, longitude: 0.1, countryCode: 'TR' },
-      major,
-    ]);
+  test('loads only the requested origin and its country on demand', async () => {
+    const findCity = mock(async (id: number) => (id === 1 ? origin : null));
+    const findMajorCities = mock(async (country: string, minimum: number) =>
+      [major, { ...major, geonameId: 3, longitude: 3 }].filter(
+        (city) => city.countryCode === country && city.population >= minimum,
+      ),
+    );
+    const nearbyCity = createNearbyCity({ findCity, findMajorCities });
     const request = new Request('https://example.com', {
       headers: { 'X-City-ID': '1' },
     });
 
-    expect(nearbyCity(request.headers.get('X-City-ID'))).toEqual({
+    expect(findCity).not.toHaveBeenCalled();
+    expect(findMajorCities).not.toHaveBeenCalled();
+
+    const result = await nearbyCity(request.headers.get('X-City-ID'));
+
+    expect(findCity.mock.calls).toEqual([[1]]);
+    expect(findMajorCities.mock.calls).toEqual([['GE', 100_000]]);
+    expect(result).toEqual({
       geonameId: 2,
       name: 'Major',
       countryCode: 'GE',
@@ -40,27 +47,42 @@ describe('createNearbyCity', () => {
     });
   });
 
-  test('returns the origin itself when it meets the population threshold', () => {
-    const nearbyCity = createNearbyCity([major, origin], 500);
+  test('skips candidates if the origin qualifies', async () => {
+    const findMajorCities = mock(async () => []);
+    const nearbyCity = createNearbyCity({
+      findCity: async () => origin,
+      findMajorCities,
+      minPopulation: 500,
+    });
 
-    expect(nearbyCity(1)).toEqual({
+    expect(await nearbyCity(1)).toEqual({
       geonameId: 1,
       name: 'Origin',
       countryCode: 'GE',
       distanceKm: 0,
     });
+    expect(findMajorCities).not.toHaveBeenCalled();
   });
 
-  test('returns null for a missing city or an empty set of candidates', () => {
-    expect(createNearbyCity([])('1')).toBeNull();
-    expect(createNearbyCity([major])('1')).toBeNull();
-    expect(
-      createNearbyCity([origin, { ...major, countryCode: 'TR' }])(1),
-    ).toBeNull();
+  test('filters ineligible cities returned by the adapter', async () => {
+    const findMajorCities = mock(async () => [
+      { ...major, geonameId: 3, population: 149_999 },
+      { ...major, geonameId: 4, countryCode: 'TR', population: 150_000 },
+    ]);
+    const lookup = createNearbyCity({
+      findCity: async () => origin,
+      findMajorCities,
+      minPopulation: 150_000,
+    });
+
+    expect(await lookup('1')).toBeNull();
+    expect(findMajorCities).toHaveBeenCalledWith('GE', 150_000);
   });
 
-  test('rejects malformed IDs without coercing them to existing cities', () => {
-    const nearbyCity = createNearbyCity([origin, major]);
+  test('avoids unnecessary reads for invalid and unknown IDs', async () => {
+    const findCity = mock(async () => null);
+    const findMajorCities = mock(async () => []);
+    const nearbyCity = createNearbyCity({ findCity, findMajorCities });
 
     for (const id of [
       null,
@@ -82,64 +104,50 @@ describe('createNearbyCity', () => {
       Number.NaN,
       Infinity,
       Number.MAX_SAFE_INTEGER + 1,
+      '9007199254740993',
     ]) {
-      expect(nearbyCity(id)).toBeNull();
+      expect(await nearbyCity(id)).toBeNull();
     }
+
+    expect(findCity).not.toHaveBeenCalled();
+    expect(await nearbyCity(999)).toBeNull();
+    expect(findCity).toHaveBeenCalledTimes(1);
+    expect(findMajorCities).not.toHaveBeenCalled();
   });
 
-  test('breaks distance ties by ID regardless of database row order', () => {
+  test('breaks distance ties by ID regardless of database row order', async () => {
     const other = { ...major, longitude: -1, geonameId: 3 };
 
     for (const cities of [
-      [origin, other, major],
-      [major, other, origin],
+      [other, major],
+      [major, other],
     ]) {
-      expect(createNearbyCity(cities)(1)?.geonameId).toBe(2);
+      const lookup = createNearbyCity({
+        findCity: async () => origin,
+        findMajorCities: async () => cities,
+      });
+
+      expect((await lookup(1))?.geonameId).toBe(2);
     }
   });
 
-  test('uses great-circle distance across the antimeridian', () => {
-    const nearbyCity = createNearbyCity([
-      { ...origin, longitude: 179.9 },
-      { ...major, longitude: -179.9 },
-      { ...major, longitude: 179, geonameId: 3 },
-    ]);
+  test('uses great-circle distance across the antimeridian', async () => {
+    const lookup = createNearbyCity({
+      findCity: async () => ({ ...origin, longitude: 179.9 }),
+      findMajorCities: async () => [
+        { ...major, longitude: -179.9 },
+        { ...major, longitude: 179, geonameId: 3 },
+      ],
+    });
 
-    expect(nearbyCity(1)?.distanceKm).toBe(22.24);
+    expect((await lookup(1))?.distanceKm).toBe(22.24);
   });
 
-  test('uses a stable snapshot and returns fresh results', () => {
-    const city = { ...major };
-    const nearbyCity = createNearbyCity([city]);
-    const first = nearbyCity('2');
-
-    city.name = 'Updated';
-
-    if (first) {
-      first.name = 'Changed';
-    }
-
-    expect(nearbyCity(2)?.name).toBe('Major');
-    expect(createNearbyCity([city])(2)?.name).toBe('Updated');
-  });
-
-  test('isolates cached hits and misses between datasets and thresholds', () => {
-    const cities = [origin, major];
-    const lookup = createNearbyCity(cities);
-    const stricter = createNearbyCity(cities, 200_000);
-    const updated = createNearbyCity([origin, { ...major, name: 'New name' }]);
-
-    for (const id of ['1', 1]) {
-      expect(lookup(id)?.name).toBe('Major');
-      expect(stricter(id)).toBeNull();
-      expect(updated(id)?.name).toBe('New name');
-    }
-  });
-
-  test('rejects invalid rows, duplicate IDs and invalid thresholds at setup', () => {
+  test('rejects invalid database rows and mismatched origin IDs', async () => {
     for (const changes of [
       { geonameId: 0 },
       { geonameId: 1.5 },
+      { geonameId: 2 },
       { name: '  ' },
       { countryCode: 'geo' },
       { latitude: -91 },
@@ -147,12 +155,36 @@ describe('createNearbyCity', () => {
       { longitude: Number.NaN },
       { population: -1 },
     ]) {
-      expect(() => createNearbyCity([{ ...origin, ...changes }])).toThrow(TypeError);
+      const lookup = createNearbyCity({
+        findCity: async () => ({ ...origin, ...changes }),
+        findMajorCities: async () => [],
+      });
+
+      await expect(lookup(1)).rejects.toThrow(TypeError);
     }
 
-    expect(() => createNearbyCity([origin, origin])).toThrow(
-      'Duplicate GeoNames ID',
-    );
-    expect(() => createNearbyCity([origin], -1)).toThrow(RangeError);
+    const invalid = createNearbyCity({
+      findCity: async () => origin,
+      findMajorCities: async () => [{ ...major, latitude: Infinity }],
+    });
+
+    await expect(invalid(1)).rejects.toThrow(TypeError);
+  });
+
+  test('rejects invalid configuration without touching the database', () => {
+    const adapter = {
+      findCity: async () => null,
+      findMajorCities: async () => [],
+    };
+
+    for (const options of [
+      { minPopulation: -1 },
+      { cacheSize: 0.5 },
+      { cacheTtlMs: -1 },
+      { cacheSize: Infinity },
+      { cacheTtlMs: Number.NaN },
+    ]) {
+      expect(() => createNearbyCity({ ...adapter, ...options })).toThrow(RangeError);
+    }
   });
 });

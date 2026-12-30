@@ -1,7 +1,8 @@
 .editorconfig-checker.json
 *.md
 bun.lock
-dist/
+/index.d.ts
+/index.js
 private/
 
 .gitignore

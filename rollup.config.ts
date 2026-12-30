@@ -7,12 +7,12 @@ const input = 'src/index.ts';
 export default defineConfig([
   {
     input,
-    output: { file: 'dist/index.js', format: 'es' },
-    plugins: [esbuild({ target: 'node26' })],
+    output: { file: 'index.js', format: 'es' },
+    plugins: [esbuild({ target: 'node26', minify: true })],
   },
   {
     input,
-    output: { file: 'dist/index.d.ts', format: 'es' },
+    output: { file: 'index.d.ts', format: 'es' },
     plugins: [dts()],
   },
 ]);
