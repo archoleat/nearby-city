@@ -41,4 +41,4 @@ jobs:
       - name: Lint
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: bun run lint:editorconfig
+        run: bun editorconfig-checker

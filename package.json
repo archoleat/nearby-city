@@ -43,7 +43,6 @@
   "scripts": {
     "test": "bun test",
     "check": "tsc && prettier --check . && eslint src specs rollup.config.ts && remark . --quiet --frail",
-    "lint:editorconfig": "editorconfig-checker",
     "init": "bun ci --ignore-scripts && husky",
     "build": "rollup -c rollup.config.ts"
   },

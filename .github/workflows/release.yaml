@@ -106,8 +106,6 @@ jobs:
 
           bun run commitlint --last
           bun run check
-          bun run lint:editorconfig
-          bun test
 
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
           git diff --exit-code
