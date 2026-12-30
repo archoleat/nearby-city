@@ -1,4 +1,4 @@
-import type { NearbyCity } from '../data/types/city.ts';
+import type { NearbyCity } from '#types/city.ts';
 
 const createCache = (size: number, ttlMs: number) => {
   const entries = new Map<number, { city: NearbyCity; expiresAt: number }>();

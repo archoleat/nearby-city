@@ -1,7 +1,7 @@
-import type { CityAdapter, NearbyCityOptions } from './data/types/adapter.ts';
-import type { City, NearbyCity } from './data/types/city.ts';
-import { createCache } from './utils/create-cache.ts';
-import { loadCity } from './utils/load-city.ts';
+import type { CityAdapter, NearbyCityOptions } from '#types/adapter.ts';
+import type { City, NearbyCity } from '#types/city.ts';
+import { createCache } from '#utils/create-cache.ts';
+import { loadCity } from '#utils/load-city.ts';
 
 const createNearbyCity = (adapter: NearbyCityOptions) => {
   const {

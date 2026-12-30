@@ -1,4 +1,4 @@
-import type { City } from '../data/types/city.ts';
+import type { City } from '#types/city.ts';
 
 const validateCity = (city: City) => {
   if (

@@ -33,6 +33,11 @@
   },
   "type": "module",
   "types": "index.d.ts",
+  "imports": {
+    "#src/*": "./src/*",
+    "#types/*": "./src/data/types/*",
+    "#utils/*": "./src/utils/*"
+  },
   "exports": {
     ".": "./index.js"
   },
@@ -42,7 +47,8 @@
   ],
   "scripts": {
     "test": "bun test",
-    "check": "tsc && prettier --check . && eslint src specs rollup.config.ts && remark . --quiet --frail",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "check": "bun run typecheck && prettier --check . && eslint src specs rollup.config.ts && remark . --quiet --frail",
     "init": "bun ci --ignore-scripts && husky",
     "build": "rollup -c rollup.config.ts"
   },
@@ -53,6 +59,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
+    "@rollup/plugin-alias": "^6.1.0",
     "@semantic-release/changelog": "^8.0.0",
     "@semantic-release/git": "^12.0.0",
     "@types/bun": "^1.5.0",

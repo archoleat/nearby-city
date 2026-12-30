@@ -1,5 +1,6 @@
-import type { CityAdapter } from '../data/types/adapter.ts';
-import type { NearbyCity } from '../data/types/city.ts';
+import type { CityAdapter } from '#types/adapter.ts';
+import type { NearbyCity } from '#types/city.ts';
+
 import { findNearest } from './find-nearest.ts';
 import { validateCity } from './validate-city.ts';
 

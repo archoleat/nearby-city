@@ -1,6 +1,6 @@
 import { describe, expect, mock, spyOn, test } from 'bun:test';
 
-import { type City, createNearbyCity } from '../src/index.ts';
+import { type City, createNearbyCity } from '#src/index.ts';
 
 const city: City = {
   geonameId: 1,

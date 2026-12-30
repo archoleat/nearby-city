@@ -1,4 +1,4 @@
-import type { City } from '../data/types/city.ts';
+import type { City } from '#types/city.ts';
 
 const distanceKm = (a: City, b: City) => {
   const radians = Math.PI / 180;

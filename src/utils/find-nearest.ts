@@ -1,4 +1,5 @@
-import type { City, NearbyCity } from '../data/types/city.ts';
+import type { City, NearbyCity } from '#types/city.ts';
+
 import { distanceKm } from './distance-km.ts';
 import { validateCity } from './validate-city.ts';
 
