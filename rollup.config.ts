@@ -8,7 +8,7 @@ export default defineConfig([
   {
     input,
     output: { file: 'index.js', format: 'es' },
-    plugins: [esbuild({ target: 'node26', minify: true })],
+    plugins: [esbuild({ minify: true })],
   },
   {
     input,
