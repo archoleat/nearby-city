@@ -14,15 +14,11 @@
 
 - [Installation](#installation)
 - [Runtime](#runtime)
-- [Database](#database)
 - [Usage](#usage)
-- [NGINX](#nginx)
-- [Reference](#reference)
 - [Contributing](#contributing)
 - [License](#license)
 
 Find the nearest major city in a visitor's country by IP address.
-NGINX can pass the result to your app in request headers.
 
 ## Installation
 
@@ -32,48 +28,27 @@ bun i @archoleat/nearby-city
 
 ## Runtime
 
-Use Node.js 26 or later and PostgreSQL with PostGIS. You supply two tables
-or compatible views. Nearby City reads them without downloading data or
-running migrations.
+Node.js 26+ and PostgreSQL with PostGIS. Supply IP ranges in `networks`
+and city centers and areas in `cities`. The default minimum area is 30 km².
 
-- `networks` maps IPv4 and IPv6 ranges to estimated locations.
-- `cities` lists city centers and areas in km².
+## Usage
 
-## Database
+### Database
 
-Set `DATABASE_URL` to your PostgreSQL connection string. If both tables
-already contain data, [start the server](#usage) and try an IP from
-your data.
-
-For a local demo, create an empty database named `nearby`. Replace the
-credentials below and run the bundled schema from your project directory.
+Set `DATABASE_URL` and apply the [schema](https://github.com/archoleat/nearby-city/blob/main/sql/schema.sql)
+to an empty database.
 
 ```shell
 export DATABASE_URL='postgres://user:password@localhost:5432/nearby'
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f node_modules/@archoleat/nearby-city/sql/schema.sql
 ```
 
-The [schema](https://github.com/archoleat/nearby-city/blob/main/sql/schema.sql)
-requires permission to enable PostGIS if it is not already enabled.
+For the demo, download [locations.sql](https://github.com/archoleat/nearby-city/blob/main/specs/fixtures/locations.sql)
+and run `psql "$DATABASE_URL" -f locations.sql`. Supply real data in production.
 
-### Add sample data
+### HTTP server
 
-Run this once in your demo database. The IP range and areas are for testing.
-
-```shell
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-INSERT INTO networks (network, country_code, city, latitude, longitude)
-VALUES ('192.0.2.0/24', 'GE', 'Kobuleti', 41.821, 41.779);
-
-INSERT INTO cities (country_code, name, latitude, longitude, area_km2)
-VALUES ('GE', 'Kobuleti', 41.821, 41.779, 10),
-       ('GE', 'Batumi', 41.6168, 41.6367, 65);
-SQL
-```
-
-## Usage
-
-Save this as `server.mjs` and run `node server.mjs` in the same shell.
+Save as `server.mjs` and run `node server.mjs`.
 
 ```js
 import { createNearbyCityServer } from '@archoleat/nearby-city/http';
@@ -85,33 +60,17 @@ const server = await createNearbyCityServer({
 server.listen(8090, '127.0.0.1');
 ```
 
-In another terminal, check the result.
-
 ```shell
 curl 'http://127.0.0.1:8090/v1/resolve?ip=192.0.2.1'
 ```
 
-Expect `city.name` to be `Kobuleti` and `nearestBigCity.name` to be
-`Batumi`. The default minimum area is 30 km², so only Batumi qualifies.
-If you get `LOOKUP_TIMEOUT`, wait one second and try again.
+For the demo IP, `city.name` is `Kobuleti` and `nearestBigCity.name` is `Batumi`.
 
-## NGINX
+### NGINX
 
-NGINX sends the visitor's IP to Nearby City on port 8090 and forwards
-the result to your app. Load your own data for real visitors. Localhost
-requests return `PRIVATE_IP`. Preview the headers for the demo IP with curl.
-
-```shell
-curl -i 'http://127.0.0.1:8090/internal/headers?ip=192.0.2.1'
-```
-
-### Configure the proxy
-
-Use NGINX with the [auth request module](https://nginx.org/en/docs/http/ngx_http_auth_request_module.html).
-Copy [nearby-city.conf](https://github.com/archoleat/nearby-city/blob/main/examples/nginx/nearby-city.conf)
-and [headers.conf](https://github.com/archoleat/nearby-city/blob/main/examples/nginx/headers.conf)
-to `/etc/nginx/nearby-city/`. Add both includes to your existing
-configuration. This example assumes your app listens on port 3000.
+Enable [auth_request](https://nginx.org/en/docs/http/ngx_http_auth_request_module.html)
+and copy both [NGINX files](https://github.com/archoleat/nearby-city/tree/main/examples/nginx)
+to `/etc/nginx/nearby-city/`. Replace port 3000 with your app's port.
 
 ```nginx
 server {
@@ -128,14 +87,11 @@ server {
 sudo nginx -t && sudo nginx -s reload
 ```
 
-If NGINX sits behind a proxy, [trust only that proxy](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
-so `$remote_addr` holds the visitor's IP. Keep both upstreams private
-and avoid shared caching of personalized responses.
+Keep both upstreams private. If NGINX sits behind a proxy, configure
+[trusted proxies](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
+so `$remote_addr` contains the visitor's IP.
 
-### Read the city in your app
-
-Read the incoming request headers on the server. This example uses the
-Web `Request` API. No second lookup is needed.
+Read the incoming headers in your app. Local requests can lack location data.
 
 ```js
 const getLocation = (request) => {
@@ -148,14 +104,9 @@ const getLocation = (request) => {
 };
 ```
 
-For the demo IP, this returns `{ city: 'Batumi', country: 'GE' }`.
-Use `X-City` for the estimated city instead. If the lookup service is
-unreachable, NGINX forwards the request without location headers.
+### Node.js
 
-## Reference
-
-<details>
-<summary>Use Node.js directly without NGINX or an HTTP server</summary>
+To look up an IP directly without NGINX or an HTTP server, use the client.
 
 ```js
 import { createNearbyCity } from '@archoleat/nearby-city';
@@ -171,56 +122,8 @@ try {
 }
 ```
 
-This script runs one lookup. In a long-running app, reuse one client
-and close it on shutdown. For the HTTP server, call `server.close()`.
-Invalid options and calls after closing the client throw.
-
-</details>
-
 <details>
-<summary>Data, search options and caching</summary>
-
-Use matching uppercase two-letter country codes and WGS84 coordinates.
-The most specific IP range wins. PostGIS ranks city centers by spherical
-distance within the country, with no distance limit.
-
-Both entry points accept `minAreaKm2` (inclusive, default `30`) and
-`cacheTtlMs` (default `30000`). Each instance caches up to 4,096 successful
-lookups by IP. Set `cacheTtlMs` to `0` to disable caching and the dedicated
-`LISTEN` connection.
-
-Run `NOTIFY nearby_city_import` in the same transaction as data updates
-to clear caches on commit. Otherwise cached results can persist until expiry.
-
-</details>
-
-<details>
-<summary>NGINX request headers</summary>
-
-Decode text values with `decodeURIComponent`. The snippets overwrite
-incoming location headers. Only enable them on routes that need a lookup.
-
-- `X-Country-Code`, `X-Country-Name`, `X-City` identify the IP location.
-- `X-Latitude`, `X-Longitude`, `X-Accuracy-Km` describe the estimate.
-- `X-Nearest-Big-City` gives the selected name.
-- `X-Nearest-Big-City-Latitude` and `X-Nearest-Big-City-Longitude` locate it.
-- `X-Nearest-Big-City-Distance` gives the distance in kilometers.
-- `X-Geo-Error` gives the lookup error code when available.
-
-</details>
-
-<details>
-<summary>HTTP responses and error codes</summary>
-
-`GET /ready` returns 204 when both tables contain data and 503 otherwise.
-`GET /v1/resolve?ip=192.0.2.1` returns the same location fields as
-`client.resolve()`. Check `success` to narrow the TypeScript `Result`.
-The estimated `city` can be null. Failed lookups preserve available
-location data.
-
-HTTP errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457).
-Use `error.code` for program logic and `X-Request-Id` for tracing.
-Only retry 503 responses. Respect `Retry-After` and limit retries.
+<summary>HTTP error codes</summary>
 
 | HTTP | Reason | Meaning |
 | ---- | ------ | ------- |
@@ -246,22 +149,6 @@ Only retry 503 responses. Respect `Retry-After` and limit retries.
 
 Please read [**CONTRIBUTING**](https://github.com/archoleat/.github/blob/main/CONTRIBUTING.md)
 to start contributing.
-
-<details>
-<summary>Run the checks locally</summary>
-
-Use Bun 1.4.5 for installs and scripts, Node.js 26 for the package,
-PostgreSQL 17 with PostGIS, and NGINX on PATH.
-Run `bun run init` to install dependencies and enable the Husky hooks.
-Run `bun run check` and `bun run lint:editorconfig` before submitting changes.
-Use Conventional Commits for commits and pull request titles.
-
-Run `bun test` for unit specs. For integration specs, run `bun run build`
-first and set `TEST_DATABASE_URL` to an **empty, disposable** PostGIS database
-before running `bun test`. The suite creates tables, inserts synthetic data,
-and uses loopback ports 18090–18094. Discard the database after each run.
-
-</details>
 
 ## License
 
