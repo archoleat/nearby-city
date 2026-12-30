@@ -2,23 +2,15 @@ name: Remark
 
 on:
   pull_request:
-    branches: [main]
+    branches:
+      - main
     paths:
       - '**/*.md'
-      - '.remarkrc.json'
-      - '.remarkignore'
-      - 'package.json'
-      - 'bun.lock'
-      - '.github/workflows/remark.yaml'
   push:
-    branches: [main, test]
+    branches:
+      - main
     paths:
       - '**/*.md'
-      - '.remarkrc.json'
-      - '.remarkignore'
-      - 'package.json'
-      - 'bun.lock'
-      - '.github/workflows/remark.yaml'
 
 permissions:
   contents: read
@@ -26,6 +18,7 @@ permissions:
 jobs:
   remark:
     name: Remark
+
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -34,12 +27,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-
-      - name: Set Up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: '26'
-          package-manager-cache: false
 
       - name: Set Up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6

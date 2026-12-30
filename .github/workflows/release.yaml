@@ -16,7 +16,8 @@ jobs:
     name: Release
 
     if: >-
-      ${{ github.event.workflow_run.event == 'push' &&
+      ${{ github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.conclusion == 'success' &&
@@ -79,14 +80,42 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - name: Verify Package
+      - name: Install Dependencies
+        if: ${{ steps.revision.outputs.current == 'true' }}
+        run: bun ci --ignore-scripts
+
+      - name: Set Up Python
+        if: ${{ steps.revision.outputs.current == 'true' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+
+      - name: Pre Commit
         if: ${{ steps.revision.outputs.current == 'true' }}
         run: |
-          bun ci --ignore-scripts
+          python -m pip install pre-commit
+
+          pre-commit run --all-files --show-diff-on-failure
+
+      - name: Verify Release Quality
+        if: ${{ steps.revision.outputs.current == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          bun run commitlint --last
           bun run check
-          bun run build
+          bun run lint:editorconfig
           bun test
 
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          git diff --exit-code
+
+      - name: Build
+        if: ${{ steps.revision.outputs.current == 'true' }}
+        run: |
+          bun run build
           git diff --exit-code
 
       - name: Create Release

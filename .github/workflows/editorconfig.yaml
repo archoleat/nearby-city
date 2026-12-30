@@ -2,9 +2,11 @@ name: Editorconfig
 
 on:
   pull_request:
-    branches: [main]
+    branches:
+      - main
   push:
-    branches: [main, test]
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -12,6 +14,7 @@ permissions:
 jobs:
   editorconfig:
     name: Editorconfig
+
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
