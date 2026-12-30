@@ -1,3 +1,10 @@
 {
-  "exclude": ["bun.lock", "dist/", "README.md", "private/", "node_modules/"]
+  "exclude": [
+    "bun.lock",
+    "CHANGELOG.md",
+    "dist/",
+    "node_modules/",
+    "private/",
+    "README.md"
+  ]
 }
