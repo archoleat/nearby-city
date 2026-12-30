@@ -48,17 +48,24 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
 For the demo, download [locations.sql](https://github.com/archoleat/nearby-city/blob/main/specs/fixtures/locations.sql)
 and run `psql "$DATABASE_URL" -f locations.sql`. Supply real data in production.
 
-Choose one lookup method. Pass the IP to [Node.js](#nodejs) or use the
-[HTTP server](#http-server) with [NGINX](#nginx).
+### NGINX
 
-### Node.js
-
-Only accept requests from your proxy. In the NGINX `location` block, set
-the visitor's IP.
+Forward the visitor's IP to your app. Add this line to the `location` block
+that proxies requests to Node.js.
 
 ```nginx
 proxy_set_header X-Real-IP $remote_addr;
 ```
+
+```shell
+sudo nginx -t && sudo nginx -s reload
+```
+
+Only accept requests from NGINX. If another proxy sits in front of NGINX,
+configure [trusted proxies](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
+so `$remote_addr` contains the visitor's IP.
+
+### Node.js
 
 Create one client and call `client.close()` on shutdown.
 
@@ -68,7 +75,9 @@ import { createNearbyCity } from '@archoleat/nearby-city';
 const client = await createNearbyCity({ databaseUrl: process.env.DATABASE_URL });
 ```
 
-Pass one IPv4 or IPv6 address from a Web `Request` to `resolve()`.
+In your request handler, pass the IP to `resolve()`. The client looks up the
+country and coordinates in `networks`, then finds the nearest large city
+in `cities`.
 
 ```js
 const ip = request.headers.get('X-Real-IP');
@@ -79,7 +88,7 @@ const nearestBigCity = result?.nearestBigCity?.name ?? null;
 
 ### HTTP server
 
-For the NGINX lookup below, save this as `server.mjs` and run `node server.mjs`.
+For a standalone HTTP API, save this as `server.mjs` and run `node server.mjs`.
 
 ```js
 import { createNearbyCityServer } from '@archoleat/nearby-city/http';
@@ -97,62 +106,11 @@ curl 'http://127.0.0.1:8090/v1/resolve?ip=192.0.2.1'
 
 For the demo IP, `city.name` is `Kobuleti` and `nearestBigCity.name` is `Batumi`.
 
-### NGINX
+#### Response headers
 
-Enable [auth_request](https://nginx.org/en/docs/http/ngx_http_auth_request_module.html).
-NGINX sends the visitor's IP to port 8090 and forwards the result to
-your app on port 3000.
-
-```nginx
-server {
-  location = /_nearby_lookup {
-    internal;
-
-    proxy_method GET;
-    proxy_pass_request_body off;
-    proxy_pass_request_headers off;
-    proxy_set_header Content-Length "";
-
-    proxy_pass http://127.0.0.1:8090/internal/headers?ip=$remote_addr;
-  }
-
-  location / {
-    auth_request /_nearby_lookup;
-
-    auth_request_set $country_code $upstream_http_x_country_code;
-    auth_request_set $city $upstream_http_x_city;
-    auth_request_set $nearest_city $upstream_http_x_nearest_big_city;
-
-    proxy_set_header X-Country-Code $country_code;
-    proxy_set_header X-City $city;
-    proxy_set_header X-Nearest-Big-City $nearest_city;
-
-    proxy_pass http://127.0.0.1:3000;
-  }
-}
-```
-
-```shell
-sudo nginx -t && sudo nginx -s reload
-```
-
-Keep both upstreams private. Behind a proxy, configure
-[trusted proxies](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
-so `$remote_addr` is the visitor's IP.
-
-The lookup is complete. Read the headers without calling `resolve()` again.
-
-```js
-const readCity = (value) => (value ? decodeURIComponent(value) : null);
-
-const countryCode = request.headers.get('X-Country-Code');
-const city = readCity(request.headers.get('X-City'));
-const nearestBigCity = readCity(request.headers.get('X-Nearest-Big-City'));
-```
-
-The example sets the first three headers. Use the
-[full configuration](https://github.com/archoleat/nearby-city/tree/main/examples/nginx)
-for all headers and to keep serving requests if the lookup server is down.
+For [proxy integrations](https://github.com/archoleat/nearby-city/tree/main/examples/nginx),
+`GET /internal/headers?ip=192.0.2.1` returns the result in response headers
+with status `204`. Keep this endpoint private.
 
 | Header                         | Demo value        |
 | ------------------------------ | ----------------- |
@@ -170,7 +128,7 @@ for all headers and to keep serving requests if the lookup server is down.
 
 ### HTTP error codes
 
-Use `error.code` in JSON or `X-Geo-Error` in the full NGINX configuration.
+Read `error.code` from `/v1/resolve` or `X-Geo-Error` from `/internal/headers`.
 
 | HTTP | Reason | Meaning |
 | ---- | ------ | ------- |
