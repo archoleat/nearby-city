@@ -1,21 +1,28 @@
 {
   "compilerOptions": {
-    "target": "ES2023",
-    "module": "NodeNext",
-    "strict": true,
-    "allowImportingTsExtensions": true,
-    "noEmit": true,
-    "types": ["node", "bun"],
     "skipLibCheck": true,
+    "noEmit": true,
+    "lib": ["ESNext"],
+    "target": "ESNext",
+    "allowImportingTsExtensions": true,
+    "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "resolveJsonModule": true,
+    "paths": {
+      "#types/*": ["./src/data/types/*"],
+      "#utils/*": ["./src/utils/*"]
+    },
+    "types": ["node", "bun"],
+    "disableReferencedProjectLoad": true,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
-    "noImplicitReturns": true,
-    "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
+    "noImplicitAny": true,
+    "noImplicitReturns": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
-    "noUnusedParameters": true
+    "noUnusedParameters": true,
+    "strict": true
   },
-  "include": ["src", "specs", "rollup.config.ts"]
+  "include": ["src", "specs"]
 }

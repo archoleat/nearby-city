@@ -5,31 +5,35 @@ import { defineConfig } from 'rollup';
 import { dts } from 'rollup-plugin-dts';
 import esbuild from 'rollup-plugin-esbuild';
 
-import manifest from './package.json' with { type: 'json' };
+const sourceFolder = 'src';
+const fileFormat = 'es';
+const fileName = 'index';
+const declarationFile = `${fileName}.d.ts`;
+const entryFile = `${fileName}.ts`;
+const outputFile = `${fileName}.js`;
 
-const input = { http: 'src/http.ts', index: 'src/index.ts' };
-const external = [/^node:/, 'postgres'];
-const entries = Object.entries(manifest.imports).map(([key, path]) => ({
-  find: key.slice(0, -2),
-  replacement: resolve(path.slice(0, -2)),
-}));
+const aliasPlugin = alias({
+  entries: [
+    { find: '#types', replacement: resolve(sourceFolder, 'data/types') },
+    { find: '#utils', replacement: resolve(sourceFolder, 'utils') },
+  ],
+});
 
 export default defineConfig([
   {
-    external,
-    input,
-    output: { chunkFileNames: 'core.js', dir: 'dist', format: 'es' },
-    plugins: [alias({ entries }), esbuild({ target: 'node26' })],
+    plugins: [aliasPlugin, esbuild({ minify: true })],
+    input: `${sourceFolder}/${entryFile}`,
+    output: {
+      file: outputFile,
+      format: fileFormat,
+    },
   },
   {
-    external,
-    input,
+    plugins: [aliasPlugin, dts()],
+    input: `${sourceFolder}/${entryFile}`,
     output: {
-      chunkFileNames: 'core.d.ts',
-      dir: 'dist',
-      entryFileNames: '[name].d.ts',
-      format: 'es',
+      file: declarationFile,
+      format: fileFormat,
     },
-    plugins: [alias({ entries }), dts()],
   },
 ]);

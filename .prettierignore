@@ -1,9 +1,8 @@
+# Files
 .editorconfig-checker.json
 *.md
-bun.lock
-dist/
-private/
 
+# Ignores
 .gitignore
 .prettierignore
 .remarkignore

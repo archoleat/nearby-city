@@ -11,7 +11,7 @@ export default defineConfig([
   js.configs.recommended,
   ...ts.configs.recommended,
   {
-    files: ['src/**/*.ts', 'specs/**/*.ts', 'rollup.config.ts'],
+    files: ['src/**/*.ts', 'specs/**/*.ts'],
     languageOptions: {
       globals: {
         ...globals.node,

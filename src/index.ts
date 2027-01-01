@@ -1,46 +1,90 @@
-import { randomUUID } from 'node:crypto';
+import type {
+  CityAdapter,
+  GeoNamesDatabase,
+  NearbyCityOptions,
+} from '#types/adapter.ts';
+import type { City, NearbyCity } from '#types/city.ts';
+import { createCache } from '#utils/create-cache.ts';
+import { createGeoNamesAdapter } from '#utils/create-geonames-adapter.ts';
+import { loadCity } from '#utils/load-city.ts';
 
-import { PROBLEMS } from '#config/problems.ts';
-import type { Parameters } from '#types/parameters.ts';
-import type { Result } from '#types/result.ts';
-import { createResolver } from '#utils/create-resolver.ts';
-import { location } from '#utils/location.ts';
-import { validateIp } from '#utils/validate-ip.ts';
+const createNearbyCity = (options: NearbyCityOptions) => {
+  const {
+    minPopulation = 100_000,
+    cacheSize = 1000,
+    cacheTtlMs = 300_000,
+  } = options;
+  const adapter =
+    'findCity' in options ? options : createGeoNamesAdapter(options.database);
 
-const createNearbyCity = async (parameters: Parameters) => {
-  const resolver = await createResolver(parameters);
+  if (
+    typeof adapter.findCity !== 'function' ||
+    typeof adapter.findMajorCities !== 'function'
+  ) {
+    throw new TypeError('Expected findCity and findMajorCities functions');
+  }
 
-  const resolve = async (ip: string): Promise<Result> => {
-    const { code, row } = await resolver.resolve(validateIp(ip), randomUUID());
-    const { city, country, nearestBigCity } = location(row);
+  for (const [name, value] of Object.entries({
+    minPopulation,
+    cacheSize,
+    cacheTtlMs,
+  })) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new RangeError(`Invalid ${name}`);
+    }
+  }
 
-    if (code) {
-      const [status, , message] = PROBLEMS[code];
+  const cache = createCache(cacheSize, cacheTtlMs);
+  const pending = new Map<number, Promise<NearbyCity | null>>();
 
-      return {
-        city,
-        country,
-        error: { code, message, retryable: status === 503 },
-        nearestBigCity: null,
-        success: false,
-      };
+  return async (
+    cityId: string | number | null | undefined,
+  ): Promise<NearbyCity | null> => {
+    if (typeof cityId === 'string' && !/^[1-9]\d*$/.test(cityId)) {
+      return null;
     }
 
-    if (!country || !nearestBigCity) {
-      throw new Error('Incomplete city result');
+    const id = typeof cityId === 'string' ? Number(cityId) : cityId;
+
+    if (id == null || !Number.isSafeInteger(id) || id <= 0) {
+      return null;
     }
 
-    return { city, country, nearestBigCity, error: null, success: true };
+    const cached = cache.get(id);
+
+    if (cached) {
+      return { ...cached };
+    }
+
+    const active = pending.get(id);
+
+    if (active) {
+      const city = await active;
+
+      return city && { ...city };
+    }
+
+    const lookup = loadCity(adapter, id, minPopulation);
+
+    if (cacheTtlMs === 0 || pending.size >= cacheSize) {
+      return lookup;
+    }
+
+    pending.set(id, lookup);
+
+    try {
+      const city = await lookup;
+
+      if (city) {
+        cache.set(id, city);
+      }
+
+      return city && { ...city };
+    } finally {
+      pending.delete(id);
+    }
   };
-
-  return { resolve, close: resolver.close };
 };
 
-const createNearbyCityServer = async (parameters: Parameters) => {
-  const http = await import('./http.ts');
-
-  return http.createNearbyCityServer(parameters);
-};
-
-export { createNearbyCity, createNearbyCityServer };
-export type { Parameters, Result };
+export { createNearbyCity };
+export type { City, CityAdapter, GeoNamesDatabase, NearbyCity, NearbyCityOptions };

@@ -1,3 +1,10 @@
 {
-  "exclude": ["bun.lock", "dist/", "README.md", "private/", "node_modules/"]
+  "exclude": [
+    "bun.lock",
+    "CHANGELOG.md",
+    "config.yml",
+    "README.md",
+    "release.yaml",
+    "semantic-pull-request-title.yaml"
+  ]
 }

@@ -11,6 +11,3 @@ trim_trailing_whitespace = true
 
 [package.json]
 max_line_length = 120
-
-[*.{conf,sh,yaml,yml}]
-max_line_length = 120

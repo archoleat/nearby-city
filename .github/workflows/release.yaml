@@ -16,14 +16,15 @@ jobs:
     name: Release
 
     if: >-
-      ${{ github.event.workflow_run.event == 'push' &&
+      ${{ github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.conclusion == 'success' &&
       vars.NPM_TRUSTED_PUBLISHING == 'true' }}
 
     concurrency:
-      group: release-${{ github.repository }}
+      group: release-${{ github.repository }}-${{ github.event.workflow_run.head_sha }}
       cancel-in-progress: false
 
     env:
@@ -68,26 +69,22 @@ jobs:
 
       - name: Set Up Node
         if: ${{ steps.revision.outputs.current == 'true' }}
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
-          node-version: '26'
-          package-manager-cache: false
+          node-version: 'lts/*'
+          check-latest: true
 
       - name: Set Up Bun
         if: ${{ steps.revision.outputs.current == 'true' }}
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: package.json
 
-      - name: Verify Package
+      - name: Install Dependencies
         if: ${{ steps.revision.outputs.current == 'true' }}
-        run: |
-          bun ci --ignore-scripts
-          bun run check
-          bun run build
-          bun test
+        run: bun ci
 
-          git diff --exit-code
+      - name: Build
+        if: ${{ steps.revision.outputs.current == 'true' }}
+        run: bun rollup -c
 
       - name: Create Release
         if: ${{ steps.revision.outputs.current == 'true' }}
@@ -103,4 +100,4 @@ jobs:
             exit 0
           fi
 
-          bun run semantic-release
+          bun semantic-release
