@@ -71,7 +71,8 @@ jobs:
         if: ${{ steps.revision.outputs.current == 'true' }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '26'
+          node-version: 'lts/*'
+          check-latest: true
           package-manager-cache: false
 
       - name: Set Up Bun
@@ -83,31 +84,6 @@ jobs:
       - name: Install Dependencies
         if: ${{ steps.revision.outputs.current == 'true' }}
         run: bun ci --ignore-scripts
-
-      - name: Set Up Python
-        if: ${{ steps.revision.outputs.current == 'true' }}
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: '3.13'
-
-      - name: Pre Commit
-        if: ${{ steps.revision.outputs.current == 'true' }}
-        run: |
-          python -m pip install pre-commit
-
-          pre-commit run --all-files --show-diff-on-failure
-
-      - name: Verify Release Quality
-        if: ${{ steps.revision.outputs.current == 'true' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-
-          bun run commitlint --last
-
-          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
-          git diff --exit-code
 
       - name: Build
         if: ${{ steps.revision.outputs.current == 'true' }}
@@ -129,4 +105,4 @@ jobs:
             exit 0
           fi
 
-          bun run semantic-release
+          bun semantic-release

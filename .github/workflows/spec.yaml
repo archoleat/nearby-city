@@ -31,7 +31,8 @@ jobs:
       - name: Set Up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '26'
+          node-version: 'lts/*'
+          check-latest: true
           package-manager-cache: false
 
       - name: Set Up Bun
