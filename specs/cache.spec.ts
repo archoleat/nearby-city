@@ -51,13 +51,19 @@ describe('lookup cache', () => {
       const first = lookup(1);
 
       clock.mockReturnValue(100);
+
       await first;
+
       clock.mockReturnValue(149);
+
       await lookup('1');
+
       expect(findCity).toHaveBeenCalledTimes(1);
 
       clock.mockReturnValue(150);
+
       await lookup(1);
+
       expect(findCity).toHaveBeenCalledTimes(2);
     } finally {
       clock.mockRestore();
@@ -71,6 +77,7 @@ describe('lookup cache', () => {
 
       await lookup(1);
       await lookup(1);
+
       expect(findCity).toHaveBeenCalledTimes(2);
     }
   });
@@ -104,7 +111,9 @@ describe('lookup cache', () => {
     const lookup = createNearbyCity({ findCity, findMajorCities });
 
     expect(await lookup(1)).toBeNull();
+
     await expect(lookup(1)).rejects.toThrow('Database unavailable');
+
     expect(await lookup(1)).toBeNull();
     expect((await lookup(1))?.geonameId).toBe(2);
     expect(findCity).toHaveBeenCalledTimes(4);
