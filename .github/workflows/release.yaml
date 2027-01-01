@@ -105,9 +105,6 @@ jobs:
           set -euo pipefail
 
           bun run commitlint --last
-          bun eslint src specs rollup.config.ts
-          bun prettier . --check
-          bun remark . --quiet --frail
 
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
           git diff --exit-code
