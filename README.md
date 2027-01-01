@@ -17,52 +17,33 @@
 - [Contributing](#contributing)
 - [License](#license)
 
-Find the nearest major city in the same country using a GeoNames ID
-and your own cities table.
+Find the nearest major city in the same country using the `X-City-ID`
+header and your GeoNames database.
 
 ## Installation
 
 ```shell
-bun i @archoleat/nearby-city
+bun i @archoleat/nearby-city pg
 ```
 
 ## Usage
 
 ### Database
 
-Create one lookup and reuse it across requests. This example uses your
-existing PostgreSQL client and a table keyed by
-[GeoNames](https://www.geonames.org/) ID.
+Use a PostgreSQL database with the [GeoNames `geoname` table](https://forum.geonames.org/gforum/posts/list/67.page).
+The adapter reads `geonameid`, `name`, `country`, `latitude`, `longitude`
+and `population` for populated places (`fclass = 'P'`).
+
+Set `DATABASE_URL` or reuse your existing `pg` pool or client.
+Create the lookup once so requests share the cache.
 
 ```js
 import { createNearbyCity } from '@archoleat/nearby-city';
+import { Pool } from 'pg';
 
-const select = `
-  SELECT geoname_id::int AS "geonameId", name, country_code AS "countryCode",
-         latitude::float8, longitude::float8, population::int AS population
-  FROM cities
-`;
-
-const nearbyCity = createNearbyCity({
-  async findCity(id) {
-    const { rows } = await db.query(`${select} WHERE geoname_id = $1`, [id]);
-
-    return rows[0];
-  },
-
-  async findMajorCities(countryCode, minPopulation) {
-    const { rows } = await db.query(
-      `${select} WHERE country_code = $1 AND population >= $2`,
-      [countryCode, minPopulation],
-    );
-
-    return rows;
-  },
-});
+const database = new Pool({ connectionString: process.env.DATABASE_URL });
+const nearbyCity = createNearbyCity({ database });
 ```
-
-Use numeric IDs, coordinates and populations, and uppercase two-letter
-country codes. Index `geoname_id` and `(country_code, population)`.
 
 ### NGINX
 
@@ -119,7 +100,7 @@ second query for major cities in the same country.
 
 ### Options
 
-Pass these alongside `findCity` and `findMajorCities`.
+Pass these options alongside `database`.
 
 | Option | Default | Meaning |
 | ------ | ------- | ------- |
@@ -130,6 +111,9 @@ Pass these alongside `findCity` and `findMajorCities`.
 Cache hits skip both queries. The least recently used result is evicted
 first. Hits do not extend the TTL. Set either cache option to `0` to
 disable caching. Missing results and errors are never cached.
+
+For a different schema, pass a `CityAdapter` with `findCity` and
+`findMajorCities` instead of `database`.
 
 Upgrading from v1? Replace `client.resolve(ip)` with `await nearbyCity(cityId)`.
 The HTTP server and IP lookup have been removed.

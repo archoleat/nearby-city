@@ -1,14 +1,21 @@
-import type { CityAdapter, NearbyCityOptions } from '#types/adapter.ts';
+import type {
+  CityAdapter,
+  GeoNamesDatabase,
+  NearbyCityOptions,
+} from '#types/adapter.ts';
 import type { City, NearbyCity } from '#types/city.ts';
 import { createCache } from '#utils/create-cache.ts';
+import { createGeoNamesAdapter } from '#utils/create-geonames-adapter.ts';
 import { loadCity } from '#utils/load-city.ts';
 
-const createNearbyCity = (adapter: NearbyCityOptions) => {
+const createNearbyCity = (options: NearbyCityOptions) => {
   const {
     minPopulation = 100_000,
     cacheSize = 1000,
     cacheTtlMs = 300_000,
-  } = adapter;
+  } = options;
+  const adapter =
+    'findCity' in options ? options : createGeoNamesAdapter(options.database);
 
   if (
     typeof adapter.findCity !== 'function' ||
@@ -80,4 +87,4 @@ const createNearbyCity = (adapter: NearbyCityOptions) => {
 };
 
 export { createNearbyCity };
-export type { City, CityAdapter, NearbyCity, NearbyCityOptions };
+export type { City, CityAdapter, GeoNamesDatabase, NearbyCity, NearbyCityOptions };

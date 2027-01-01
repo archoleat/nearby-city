@@ -8,10 +8,14 @@ type CityAdapter = {
   ) => Promise<readonly City[]>;
 };
 
-type NearbyCityOptions = CityAdapter & {
+type GeoNamesDatabase = {
+  query: (text: string, values: (string | number)[]) => Promise<{ rows: City[] }>;
+};
+
+type NearbyCityOptions = (CityAdapter | { database: GeoNamesDatabase }) & {
   minPopulation?: number;
   cacheSize?: number;
   cacheTtlMs?: number;
 };
 
-export type { CityAdapter, NearbyCityOptions };
+export type { CityAdapter, GeoNamesDatabase, NearbyCityOptions };
