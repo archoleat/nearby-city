@@ -10,7 +10,6 @@ on:
     paths:
       - 'src/**'
       - 'specs/**'
-      - 'rollup.config.ts'
 
 permissions:
   contents: read
@@ -45,8 +44,7 @@ jobs:
 
           if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- \
               ':(glob)src/**' \
-              ':(glob)specs/**' \
-              ':(glob)rollup.config.ts'; then
+              ':(glob)specs/**'; then
             echo 'run=false' >> "$GITHUB_OUTPUT"
           else
             status=$?
@@ -70,4 +68,4 @@ jobs:
 
       - name: Lint
         if: ${{ steps.changes.outputs.run == 'true' }}
-        run: bun run eslint src specs rollup.config.ts
+        run: bun run eslint src specs
