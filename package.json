@@ -1,7 +1,7 @@
 {
   "name": "@archoleat/nearby-city",
   "description": "Find the nearest major city in the same country by GeoNames city ID. (AI)",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "publishConfig": {
     "access": "public"
   },
