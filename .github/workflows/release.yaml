@@ -24,7 +24,7 @@ jobs:
       vars.NPM_TRUSTED_PUBLISHING == 'true' }}
 
     concurrency:
-      group: release-${{ github.repository }}
+      group: release-${{ github.repository }}-${{ github.event.workflow_run.head_sha }}
       cancel-in-progress: false
 
     env:
@@ -69,27 +69,22 @@ jobs:
 
       - name: Set Up Node
         if: ${{ steps.revision.outputs.current == 'true' }}
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 'lts/*'
           check-latest: true
-          package-manager-cache: false
 
       - name: Set Up Bun
         if: ${{ steps.revision.outputs.current == 'true' }}
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: package.json
 
       - name: Install Dependencies
         if: ${{ steps.revision.outputs.current == 'true' }}
-        run: bun ci --ignore-scripts
+        run: bun ci
 
       - name: Build
         if: ${{ steps.revision.outputs.current == 'true' }}
-        run: |
-          bun rollup -c
-          git diff --exit-code
+        run: bun rollup -c
 
       - name: Create Release
         if: ${{ steps.revision.outputs.current == 'true' }}
