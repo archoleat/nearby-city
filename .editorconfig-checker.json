@@ -2,10 +2,6 @@
   "exclude": [
     "bun.lock",
     "CHANGELOG.md",
-    "^index\\.d\\.ts$",
-    "^index\\.js$",
-    "node_modules/",
-    "private/",
     "README.md"
   ]
 }

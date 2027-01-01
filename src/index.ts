@@ -59,7 +59,6 @@ const createNearbyCity = (adapter: NearbyCityOptions) => {
 
     const lookup = loadCity(adapter, id, minPopulation);
 
-    // Bound in-flight bookkeeping too. Excess lookups bypass the cache.
     if (cacheTtlMs === 0 || pending.size >= cacheSize) {
       return lookup;
     }

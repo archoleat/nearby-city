@@ -16,7 +16,6 @@ const createCache = (size: number, ttlMs: number) => {
       return;
     }
 
-    // Refresh recency without extending the lifetime of the database result.
     entries.set(id, entry);
 
     return entry.city;

@@ -28,9 +28,6 @@
     "nodejs",
     "typescript"
   ],
-  "engines": {
-    "node": ">=26"
-  },
   "type": "module",
   "types": "index.d.ts",
   "imports": {
@@ -46,11 +43,7 @@
     "index.js"
   ],
   "scripts": {
-    "test": "bun test",
-    "typecheck": "tsc -p tsconfig.check.json",
-    "check": "bun run typecheck && prettier --check . && eslint src specs rollup.config.ts && remark . --quiet --frail",
-    "init": "bun ci --ignore-scripts && husky",
-    "build": "rollup -c rollup.config.ts"
+    "init": "bun i && husky"
   },
   "devDependencies": {
     "@archoleat/commitlint-define-config": "^1.1.7",

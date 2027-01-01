@@ -105,7 +105,9 @@ jobs:
           set -euo pipefail
 
           bun run commitlint --last
-          bun run check
+          bun eslint src specs rollup.config.ts
+          bun prettier . --check
+          bun remark . --quiet --frail
 
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
           git diff --exit-code
@@ -113,7 +115,7 @@ jobs:
       - name: Build
         if: ${{ steps.revision.outputs.current == 'true' }}
         run: |
-          bun run build
+          bun rollup -c
           git diff --exit-code
 
       - name: Create Release

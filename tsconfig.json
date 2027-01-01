@@ -1,9 +1,7 @@
 {
   "compilerOptions": {
     "skipLibCheck": true,
-    "declaration": true,
-    "emitDeclarationOnly": true,
-    "outDir": "",
+    "noEmit": true,
     "lib": ["ESNext"],
     "target": "ESNext",
     "allowImportingTsExtensions": true,
@@ -13,8 +11,7 @@
       "#types/*": ["./src/data/types/*"],
       "#utils/*": ["./src/utils/*"]
     },
-    "rootDir": "src",
-    "types": ["node"],
+    "types": ["node", "bun"],
     "disableReferencedProjectLoad": true,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
@@ -27,6 +24,5 @@
     "noUnusedParameters": true,
     "strict": true
   },
-  "exclude": ["specs"],
-  "include": ["src"]
+  "include": ["src", "specs", "rollup.config.ts"]
 }

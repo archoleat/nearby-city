@@ -1,7 +1,7 @@
-node_modules/
+# Directories
+node_modules
+
+# Files
 .env*
-private/
-*.log
-.DS_Store
 /index.d.ts
 /index.js
